@@ -8,12 +8,16 @@ import cl.miproyecto.minegocio.data.local.relacion.ProductoConStock
 import kotlinx.coroutines.flow.Flow
 
 // Parte común de las consultas que traen un producto con los datos de sus lotes.
+// El stock NO cuenta los lotes vencidos (no se pueden vender).
 // Cada "(SELECT ...)" es una subconsulta que calcula un dato por cada producto "p".
 // "const val": un texto fijo que se puede usar dentro de @Query.
 private const val SELECT_CON_STOCK = """
     SELECT p.*,
         COALESCE((SELECT SUM(l.unidades_disponibles) FROM lote l
-                  WHERE l.id_producto = p.id_producto), 0) AS stock,
+                  WHERE l.id_producto = p.id_producto
+                    AND (l.fecha_vencimiento IS NULL
+                         OR l.fecha_vencimiento >=
+                            (strftime('%s', 'now', 'localtime', 'start of day', 'utc') * 1000))), 0) AS stock,
         (SELECT COUNT(*) FROM lote l
          WHERE l.id_producto = p.id_producto AND l.unidades_disponibles > 0) AS lotes_con_stock,
         (SELECT COUNT(*) FROM lote l WHERE l.id_producto = p.id_producto) AS total_lotes,
@@ -41,6 +45,11 @@ interface ProductoDao {
     // Devuelve el producto encontrado, o null si no hay ninguno (por eso el "?").
     @Query("SELECT * FROM producto WHERE nombre_normalizado = :nombreNormalizado OR sku = :sku LIMIT 1")
     suspend fun buscarDuplicado(nombreNormalizado: String, sku: String?): ProductoEntity?
+
+    // Las rutas de las fotos que usan los productos (activos o eliminados).
+    // Sirve para saber qué fotos de la carpeta de la app ya no las usa nadie.
+    @Query("SELECT URL_imagen FROM producto WHERE URL_imagen IS NOT NULL")
+    suspend fun rutasImagenes(): List<String>
 
     //Insertar productos a la base de datos
     // @Insert no necesita SQL: Room lo arma solo a partir de la entidad.
@@ -76,8 +85,9 @@ interface ProductoDao {
     @Query("$SELECT_CON_STOCK WHERE p.activo = 1 ORDER BY p.nombre COLLATE NOCASE")
     fun obtenerConStock(): Flow<List<ProductoConStock>>
 
-    // Un producto con su stock (para la pantalla de detalle).
-    @Query("$SELECT_CON_STOCK WHERE p.id_producto = :idProducto")
+    // Un producto ACTIVO con su stock (para la pantalla de detalle).
+    // Si fue eliminado devuelve null: no se puede abrir su detalle, ingresar lotes ni registrar merma.
+    @Query("$SELECT_CON_STOCK WHERE p.id_producto = :idProducto AND p.activo = 1")
     fun obtenerConStockPorId(idProducto: Long): Flow<ProductoConStock?>
 
     // Busca un producto activo por su código de barras (para vender escaneando).

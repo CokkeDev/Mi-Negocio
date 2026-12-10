@@ -13,7 +13,12 @@ import cl.miproyecto.minegocio.domain.repository.ConfiguracionRepository
 import cl.miproyecto.minegocio.domain.repository.ProductoRepository
 import cl.miproyecto.minegocio.domain.repository.VentaRepository
 import cl.miproyecto.minegocio.domain.usecase.StockInsuficienteException
+import cl.miproyecto.minegocio.domain.usecase.BOLETA_MAXIMA
+import cl.miproyecto.minegocio.domain.usecase.totalSeguro
+import cl.miproyecto.minegocio.core.utils.diaActual
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +33,8 @@ sealed interface AvisoVenta {
     data class SinStock(val nombre: String) : AvisoVenta
     data class StockMaximo(val nombre: String, val stock: Int) : AvisoVenta
     data class CodigoNoRegistrado(val codigo: String) : AvisoVenta
+    // La boleta llegaría al tope de montos (evita que el total se desborde).
+    data object BoletaMaxima : AvisoVenta
 }
 
 data class VentaUiState(
@@ -63,10 +70,37 @@ class VentaViewModel(
     val configuracion: StateFlow<Configuracion> = configuracionRepository.configuracion
 
     // Todos los productos (para elegir los que no tienen código de barras).
-    val productos: StateFlow<List<ProductoResumen>> = productoRepository.obtenerConStock()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val productos: StateFlow<List<ProductoResumen>> = diaActual().flatMapLatest { productoRepository.obtenerConStock() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var contadorAvisos = 0
+
+    init {
+        // La boleta se mantiene al día con los productos: si cambia el precio o el stock
+        // de un producto mientras se arma la boleta, la línea se actualiza (no se cobra el
+        // precio viejo). Si el producto ya no existe o se quedó sin stock, la línea se quita.
+        viewModelScope.launch {
+            diaActual().flatMapLatest { productoRepository.obtenerConStock() }.collect { lista ->
+                val porId = lista.associateBy { it.producto.idProducto }
+                _uiState.update { estado ->
+                    // Mientras se confirma la venta la boleta no se toca.
+                    if (estado.registrando || estado.lineas.isEmpty()) return@update estado
+                    val nuevas = estado.lineas.mapNotNull { linea ->
+                        val actual = porId[linea.idProducto] ?: return@mapNotNull null
+                        val cantidad = minOf(linea.cantidad, actual.stock)
+                        if (cantidad <= 0) null
+                        else linea.copy(
+                            precioUnitario = actual.producto.precioVenta,
+                            cantidad = cantidad,
+                            stock = actual.stock,
+                        )
+                    }
+                    if (nuevas == estado.lineas) estado else estado.copy(lineas = nuevas)
+                }
+            }
+        }
+    }
 
     // El escáner leyó un código. Devuelve true si se agregó (para sonar / vibrar).
     fun escanearSku(codigo: String, alAgregar: () -> Unit) {
@@ -86,6 +120,8 @@ class VentaViewModel(
     }
 
     private fun agregar(resumen: ProductoResumen): Boolean {
+        // Mientras se confirma la venta la boleta no se puede modificar.
+        if (_uiState.value.registrando) return false
         val producto = resumen.producto
         if (resumen.stock <= 0) {
             _uiState.update { it.copy(aviso = AvisoVenta.SinStock(producto.nombre)) }
@@ -108,8 +144,12 @@ class VentaViewModel(
                 return false
             }
             else -> lineas.map {
-                if (it.idProducto == producto.idProducto) it.copy(cantidad = it.cantidad + 1, stock = resumen.stock) else it
+                if (it.idProducto == producto.idProducto) it.copy(cantidad = it.cantidad + 1, stock = resumen.stock, precioUnitario = producto.precioVenta) else it
             }
+        }
+        if (totalSeguro(nuevas) > BOLETA_MAXIMA) {
+            _uiState.update { it.copy(aviso = AvisoVenta.BoletaMaxima) }
+            return false
         }
         contadorAvisos++
         _uiState.update { it.copy(lineas = nuevas, aviso = AvisoVenta.Agregado(producto.nombre, contadorAvisos)) }
@@ -123,12 +163,15 @@ class VentaViewModel(
 
     private fun cambiarCantidad(idProducto: Long, delta: Int) {
         _uiState.update { estado ->
+            if (estado.registrando) return@update estado
             val nuevas = estado.lineas.mapNotNull { linea ->
                 if (linea.idProducto != idProducto) return@mapNotNull linea
                 val cantidad = (linea.cantidad + delta).coerceAtMost(linea.stock)
                 if (cantidad <= 0) null else linea.copy(cantidad = cantidad)
             }
-            estado.copy(lineas = nuevas)
+            // Si con el cambio la boleta pasa el tope de montos, no se aplica.
+            if (totalSeguro(nuevas) > BOLETA_MAXIMA) estado.copy(aviso = AvisoVenta.BoletaMaxima)
+            else estado.copy(lineas = nuevas)
         }
     }
 
@@ -139,8 +182,10 @@ class VentaViewModel(
     fun confirmarVenta() {
         val estado = _uiState.value
         if (estado.lineas.isEmpty() || estado.registrando) return
+        // Se marca "registrando" ANTES de lanzar la corrutina: así un segundo toque o un
+        // cambio en la boleta justo después de confirmar ya no entran.
+        _uiState.update { it.copy(registrando = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(registrando = true) }
             try {
                 ventaRepository.registrarVenta(estado.lineas)
                 // Éxito: se limpia la boleta.

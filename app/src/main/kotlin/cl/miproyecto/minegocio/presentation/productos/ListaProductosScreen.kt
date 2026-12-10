@@ -40,6 +40,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import cl.miproyecto.minegocio.core.ui.spConTope
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,7 +100,13 @@ fun ListaProductosScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(fechaLarga(), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(estado.configuracion.nombreNegocio, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            estado.configuracion.nombreNegocio,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     FilledTonalIconButton(onClick = onEscanear, modifier = Modifier.size(48.dp)) {
                         Icon(Iconos.Escanear, contentDescription = "Escanear para vender")
@@ -124,6 +134,7 @@ fun ListaProductosScreen(
                         valor = formatoPesos(estado.hoy.ventasMenosCompras),
                         detalle = "ventas − costo de lotes",
                         destacada = false,
+                        negativo = estado.hoy.ventasMenosCompras < 0,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -134,7 +145,12 @@ fun ListaProductosScreen(
             }
             // ── Filtros ──
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // horizontalScroll: con texto grande los 3 filtros no caben y ahora se desplazan
+                // en vez de aplastarse.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
                     Filtro("Todos · ${estado.totalProductos}", estado.filtro == FiltroProductos.TODOS) {
                         viewModel.elegirFiltro(FiltroProductos.TODOS)
                     }
@@ -161,11 +177,21 @@ fun ListaProductosScreen(
                 }
                 // Hay productos, pero ninguno coincide con la búsqueda o el filtro.
                 estado.productos.isEmpty() -> item {
-                    Text(
-                        "No hay productos que coincidan.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
+                    Column(Modifier.padding(vertical = 24.dp)) {
+                        // Se dice QUÉ se buscó: la búsqueda se conserva al volver desde otra pantalla
+                        // y antes la lista parecía vacía sin saber por qué.
+                        Text(
+                            if (estado.busqueda.isBlank()) {
+                                "No hay productos en este filtro."
+                            } else {
+                                "No hay productos que coincidan con “${estado.busqueda.trim()}”."
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (estado.busqueda.isNotBlank()) {
+                            TextButton(onClick = { viewModel.buscar("") }) { Text("Borrar búsqueda") }
+                        }
+                    }
                 }
                 else -> items(estado.productos, key = { it.producto.idProducto }) { resumen ->
                     FilaProducto(
@@ -184,7 +210,15 @@ fun ListaProductosScreen(
 }
 
 @Composable
-private fun TarjetaDia(titulo: String, valor: String, detalle: String, destacada: Boolean, modifier: Modifier) {
+private fun TarjetaDia(
+    titulo: String,
+    valor: String,
+    detalle: String,
+    destacada: Boolean,
+    modifier: Modifier,
+    // Si el valor es negativo se muestra en rojo (no en verde).
+    negativo: Boolean = false,
+) {
     val colores = MaterialTheme.colorScheme
     Column(
         modifier = modifier
@@ -200,7 +234,11 @@ private fun TarjetaDia(titulo: String, valor: String, detalle: String, destacada
             valor,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
-            color = if (destacada) colores.onPrimary else MaterialTheme.extra.exito,
+            color = when {
+                destacada -> colores.onPrimary
+                negativo -> colores.error
+                else -> MaterialTheme.extra.exito
+            },
         )
         Text(detalle, fontSize = 12.sp, color = texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -245,7 +283,7 @@ private fun Filtro(texto: String, seleccionado: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = seleccionado,
         onClick = onClick,
-        label = { Text(texto, fontSize = 13.sp) },
+        label = { Text(texto, fontSize = spConTope(13f), maxLines = 1, softWrap = false) },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
             selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,

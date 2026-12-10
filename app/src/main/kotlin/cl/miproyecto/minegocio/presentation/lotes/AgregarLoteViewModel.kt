@@ -10,6 +10,8 @@ import cl.miproyecto.minegocio.domain.model.Lote
 import cl.miproyecto.minegocio.domain.model.ProductoResumen
 import cl.miproyecto.minegocio.domain.repository.LoteRepository
 import cl.miproyecto.minegocio.domain.repository.ProductoRepository
+import cl.miproyecto.minegocio.domain.usecase.COSTO_LOTE_MAXIMO
+import cl.miproyecto.minegocio.domain.usecase.UNIDADES_LOTE_MAXIMO
 import cl.miproyecto.minegocio.domain.usecase.costoPorUnidad
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,6 +45,10 @@ class AgregarLoteViewModel(
 
     // costoTotalTexto: lo que se pagó por el lote COMPLETO (no por unidad).
     fun guardarLote(costoTotalTexto: String, unidades: Int, fechaVencimiento: Long?, noVence: Boolean) {
+        // Con toques rápidos en "Guardar lote" este método se llamaba 2 veces antes de que el
+        // botón se desactivara y se guardaban lotes repetidos: si ya se está guardando
+        // (o ya se guardó), se ignora.
+        if (_uiState.value is AgregarLoteUiState.Guardando || _uiState.value is AgregarLoteUiState.Guardado) return
         // 1) Validar: costo >= 0, unidades > 0, vencimiento opcional (pero hay que decidir).
         val costoTotal = costoTotalTexto.trim().toIntOrNull()
         if (costoTotal == null || costoTotal < 0) {
@@ -51,6 +57,14 @@ class AgregarLoteViewModel(
         }
         if (unidades <= 0) {
             _uiState.value = AgregarLoteUiState.Error("Las unidades deben ser mayores a 0", CampoLote.UNIDADES)
+            return
+        }
+        if (costoTotal > COSTO_LOTE_MAXIMO) {
+            _uiState.value = AgregarLoteUiState.Error("El costo no puede superar los \$1.000.000.000", CampoLote.PRECIO)
+            return
+        }
+        if (unidades > UNIDADES_LOTE_MAXIMO) {
+            _uiState.value = AgregarLoteUiState.Error("Máximo 100.000 unidades por lote", CampoLote.UNIDADES)
             return
         }
         if (!noVence && fechaVencimiento == null) {
@@ -75,6 +89,7 @@ class AgregarLoteViewModel(
                         unidadesIniciales = unidades,
                         // 3) Al comprar, quedan disponibles todas las unidades.
                         unidadesDisponibles = unidades,
+                        costoTotal = costoTotal,
                     ),
                 )
                 _uiState.value = AgregarLoteUiState.Guardado

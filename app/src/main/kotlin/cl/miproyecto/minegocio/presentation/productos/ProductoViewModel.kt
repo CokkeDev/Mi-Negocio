@@ -11,6 +11,7 @@ import cl.miproyecto.minegocio.domain.model.Configuracion
 import cl.miproyecto.minegocio.domain.model.Producto
 import cl.miproyecto.minegocio.domain.repository.ConfiguracionRepository
 import cl.miproyecto.minegocio.domain.repository.ProductoRepository
+import cl.miproyecto.minegocio.domain.usecase.PRECIO_VENTA_MAXIMO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +31,10 @@ class ProductoViewModel(
     val uiState: StateFlow<AgregarProductoUiState> = _uiState.asStateFlow()
 
     fun agregarProducto(nombre: String, sku: String, urlImagen: String?, precioTexto: String) {
+        // Con toques rápidos la segunda llamada chocaba con el índice único y pisaba el éxito
+        // con "No se pudo guardar el producto" aunque ya estuviera guardado.
+        val actual = _uiState.value
+        if (actual is AgregarProductoUiState.Guardando || actual is AgregarProductoUiState.ProductoAgregado) return
         // 1) Validar datos
         val nombreNormalizado = normalizarNombre(nombre)
         if (nombreNormalizado.isBlank()) {
@@ -39,6 +44,12 @@ class ProductoViewModel(
         val precio = precioTexto.trim().toIntOrNull()
         if (precio == null || precio <= 0) {
             _uiState.value = AgregarProductoUiState.Error("Ingresa un precio válido mayor a 0", CampoProducto.PRECIO)
+            return
+        }
+        if (precio > PRECIO_VENTA_MAXIMO) {
+            _uiState.value = AgregarProductoUiState.Error(
+                "El precio no puede superar los \$1.000.000", CampoProducto.PRECIO,
+            )
             return
         }
         val skuLimpio = sku.trim().ifBlank { null }
@@ -64,7 +75,11 @@ class ProductoViewModel(
                         AgregarProductoUiState.ProductoAgregado(id)
                     }
                     // 3b) Existe y está activo: error
-                    existente.activo -> AgregarProductoUiState.YaExiste
+                    existente.activo -> AgregarProductoUiState.YaExiste(
+                        porNombre = existente.nombreNormalizado == nombreNormalizado,
+                        porCodigo = skuLimpio != null && existente.sku == skuLimpio,
+                        nombreExistente = existente.nombre,
+                    )
                     // 3c) Existe pero está eliminado: ofrecer reactivar
                     else -> AgregarProductoUiState.OfrecerReactivar(existente)
                 }
