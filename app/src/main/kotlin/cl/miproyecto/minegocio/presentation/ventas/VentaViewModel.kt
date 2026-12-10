@@ -12,6 +12,7 @@ import cl.miproyecto.minegocio.domain.model.ProductoResumen
 import cl.miproyecto.minegocio.domain.repository.ConfiguracionRepository
 import cl.miproyecto.minegocio.domain.repository.ProductoRepository
 import cl.miproyecto.minegocio.domain.repository.VentaRepository
+import cl.miproyecto.minegocio.domain.usecase.StockInsuficienteException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ data class VentaUiState(
 // Resultado de confirmar la venta (lo escucha la pantalla una sola vez).
 sealed interface ResultadoVenta {
     data class Exito(val total: Int) : ResultadoVenta
+    data object SinStock : ResultadoVenta
     data object Fallo : ResultadoVenta
 }
 
@@ -144,6 +146,10 @@ class VentaViewModel(
                 // Éxito: se limpia la boleta.
                 _uiState.value = VentaUiState()
                 _resultado.value = ResultadoVenta.Exito(estado.total)
+            } catch (e: StockInsuficienteException) {
+                // Otro movimiento bajó el stock: la boleta ya no alcanza.
+                _uiState.update { it.copy(registrando = false) }
+                _resultado.value = ResultadoVenta.SinStock
             } catch (e: Exception) {
                 // La transacción hizo ROLLBACK: no se descontó stock.
                 _uiState.update { it.copy(registrando = false) }

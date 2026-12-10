@@ -96,6 +96,10 @@ fun VentaScreen(
                 Mensajero.mostrar("Venta realizada · ${formatoPesos(r.total)}", "Ver") { onVerReportes() }
                 onCerrar()
             }
+            ResultadoVenta.SinStock -> {
+                viewModel.resultadoMostrado()
+                Mensajero.mostrar("Ya no hay stock suficiente de algún producto. Revisa la boleta.")
+            }
             ResultadoVenta.Fallo -> {
                 viewModel.resultadoMostrado()
                 Mensajero.mostrar("No se pudo registrar la venta. No se descontó stock.")
