@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -37,7 +39,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +65,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -194,11 +200,15 @@ fun CapaGuia(g: Guia = guia) {
     // Al cambiar de paso se cierra el teclado: si no, tapa lo que hay que marcar.
     val foco = LocalFocusManager.current
     LaunchedEffect(indice) { foco.clearFocus() }
-    val donde = paso.objetivo?.let { g.objetivos[it] }
+
+    // Solo se recompone cuando lo marcado aparece o desaparece. Su posición se lee al medir y al
+    // dibujar (no aquí): mientras baja el teclado cambia en cada cuadro y recomponer todo era lo
+    // que hacía sentir la guía pegada.
+    val presente by remember(paso) { derivedStateOf { paso.objetivo == null || paso.objetivo in g.objetivos } }
 
     // Lo marcado no está en esta pantalla (ej: el usuario se fue a otra): solo la tarjeta abajo,
     // sin oscurecer, para que pueda volver.
-    if (paso.objetivo != null && donde == null) {
+    if (!presente) {
         Box(Modifier.fillMaxSize()) {
             Tarjeta(g, indice, paso, Modifier.align(Alignment.BottomCenter).padding(16.dp).padding(bottom = 72.dp))
         }
@@ -207,7 +217,8 @@ fun CapaGuia(g: Guia = guia) {
 
     val densidad = LocalDensity.current
     val margen = with(densidad) { 8.dp.toPx() }
-    val hueco = donde?.inflate(margen)
+    val hayObjetivo = paso.objetivo != null
+    val hueco: () -> Rect? = { paso.objetivo?.let { g.objetivos[it] }?.inflate(margen) }
     val colorMarco = MaterialTheme.extra.cifraFranja
     val pulso by rememberInfiniteTransition(label = "pulso").animateFloat(
         initialValue = 0f,
@@ -221,7 +232,7 @@ fun CapaGuia(g: Guia = guia) {
         Canvas(Modifier.fillMaxSize()) {
             // Si lo marcado toca el borde de la pantalla, el marco se mete un poco para que se vea entero.
             val b = 3.dp.toPx()
-            val hueco = hueco?.let { Rect(maxOf(it.left, b), maxOf(it.top, b), minOf(it.right, size.width - b), minOf(it.bottom, size.height - b)) }
+            val hueco = hueco()?.let { Rect(maxOf(it.left, b), maxOf(it.top, b), minOf(it.right, size.width - b), minOf(it.bottom, size.height - b)) }
             val path = Path().apply {
                 fillType = PathFillType.EvenOdd
                 addRect(Rect(Offset.Zero, size))
@@ -240,26 +251,53 @@ fun CapaGuia(g: Guia = guia) {
         }
 
         // Bloqueos: toda la pantalla, o todo menos el hueco si hay que usar lo marcado.
-        val usable = hueco != null && (paso.avance != Avance.BOTON || paso.usable)
+        val usable = hayObjetivo && (paso.avance != Avance.BOTON || paso.usable)
         if (!usable) {
             Box(Modifier.fillMaxSize().then(Bloqueo))
+            // Paso que solo muestra algo: tocar lo marcado avanza (si no, parece que no responde).
+            if (hayObjetivo && paso.avance == Avance.BOTON) {
+                Box(
+                    Modifier
+                        .offset { hueco()?.let { IntOffset(it.left.roundToInt(), it.top.roundToInt()) } ?: IntOffset.Zero }
+                        .layout { m, c ->
+                            val h = hueco()
+                            val p = m.measure(Constraints.fixed((h?.width ?: 0f).roundToInt().coerceAtLeast(0), (h?.height ?: 0f).roundToInt().coerceAtLeast(0)))
+                            layout(p.width, p.height) { p.place(0, 0) }
+                        }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = g::siguiente),
+                )
+            }
         } else {
-            val h = hueco!!
-            with(densidad) {
-                val arriba = h.top.coerceAtLeast(0f)
-                val alto = (h.bottom - arriba).coerceAtLeast(0f).toDp()
-                // Arriba, abajo, izquierda y derecha del hueco.
-                Box(Modifier.fillMaxWidth().height(arriba.toDp()).then(Bloqueo))
-                Box(Modifier.offset { IntOffset(0, h.bottom.roundToInt()) }.fillMaxSize().then(Bloqueo))
-                Box(Modifier.offset { IntOffset(0, arriba.roundToInt()) }.width(h.left.coerceAtLeast(0f).toDp()).height(alto).then(Bloqueo))
-                Box(Modifier.offset { IntOffset(h.right.roundToInt(), arriba.roundToInt()) }.fillMaxWidth().height(alto).then(Bloqueo))
+            // Arriba, abajo, izquierda y derecha del hueco; se miden con la posición actual.
+            Layout(
+                content = { repeat(4) { Box(Modifier.then(Bloqueo)) } },
+                modifier = Modifier.fillMaxSize(),
+            ) { medibles, c ->
+                val w = c.maxWidth
+                val alto = c.maxHeight
+                val h = hueco()
+                val top = (h?.top ?: 0f).roundToInt().coerceIn(0, alto)
+                val bottom = (h?.bottom ?: 0f).roundToInt().coerceIn(top, alto)
+                val left = (h?.left ?: 0f).roundToInt().coerceIn(0, w)
+                val right = (h?.right ?: 0f).roundToInt().coerceIn(left, w)
+                val zonas = listOf(
+                    intArrayOf(0, 0, w, top),
+                    intArrayOf(0, bottom, w, alto),
+                    intArrayOf(0, top, left, bottom),
+                    intArrayOf(right, top, w, bottom),
+                )
+                layout(w, alto) {
+                    zonas.forEachIndexed { i, z ->
+                        medibles[i].measure(Constraints.fixed(z[2] - z[0], z[3] - z[1])).place(z[0], z[1])
+                    }
+                }
             }
         }
 
         // La tarjeta va abajo o arriba de lo marcado (donde quepa) y la flecha entre ambos.
-        val ime = WindowInsets.ime.getBottom(densidad)
-        val barraNav = WindowInsets.navigationBars.getBottom(densidad)
-        val barraEstado = WindowInsets.statusBars.getTop(densidad)
+        val ime = WindowInsets.ime
+        val barraNav = WindowInsets.navigationBars
+        val barraEstado = WindowInsets.statusBars
         Layout(
             content = {
                 Tarjeta(g, indice, paso, Modifier.fillMaxWidth().then(Bloqueo))
@@ -272,18 +310,20 @@ fun CapaGuia(g: Guia = guia) {
             val borde = 16.dp.roundToPx()
             val tarjeta = medibles[0].measure(Constraints(maxWidth = ancho - 2 * borde, maxHeight = altoTotal))
             val flecha = medibles[1].measure(Constraints())
+            val hueco = hueco()
+            val estado = barraEstado.getTop(this)
             layout(ancho, altoTotal) {
                 if (hueco == null) {
                     tarjeta.place(borde, (altoTotal - tarjeta.height) / 2)
                     return@layout
                 }
-                val limiteAbajo = altoTotal - maxOf(ime, barraNav)
+                val limiteAbajo = altoTotal - maxOf(ime.getBottom(this@Layout), barraNav.getBottom(this@Layout))
                 val separacion = flecha.height + 12.dp.roundToPx()
                 val cabeAbajo = hueco.bottom + separacion + tarjeta.height <= limiteAbajo
-                val cabeArriba = hueco.top - separacion - tarjeta.height >= barraEstado
+                val cabeArriba = hueco.top - separacion - tarjeta.height >= estado
                 val abajo = cabeAbajo || (!cabeArriba && limiteAbajo - hueco.bottom > hueco.top)
                 val yTarjeta = if (abajo) hueco.bottom + separacion else hueco.top - separacion - tarjeta.height
-                tarjeta.place(borde, yTarjeta.roundToInt().coerceIn(barraEstado, (altoTotal - tarjeta.height).coerceAtLeast(barraEstado)))
+                tarjeta.place(borde, yTarjeta.roundToInt().coerceIn(estado, (altoTotal - tarjeta.height).coerceAtLeast(estado)))
                 val xFlecha = (hueco.center.x - flecha.width / 2f).roundToInt().coerceIn(0, ancho - flecha.width)
                 val yFlecha = if (abajo) hueco.bottom + 4.dp.toPx() else hueco.top - 4.dp.toPx() - flecha.height
                 // La flecha se dibuja apuntando hacia arriba; si la tarjeta va arriba, se da vuelta.
@@ -317,6 +357,12 @@ private fun Flecha(color: Color) {
 private fun Tarjeta(g: Guia, indice: Int, paso: PasoGuia, modifier: Modifier) {
     val colores = MaterialTheme.colorScheme
     val ultimo = indice == g.pasos.lastIndex
+    // Cierra el teclado en el mismo toque: si no, la pantalla espera a que termine de bajar
+    // antes de mostrar el paso siguiente y la guía se siente lenta.
+    val foco = LocalFocusManager.current
+    val teclado = LocalSoftwareKeyboardController.current
+    val puedeVolver by remember(indice) { derivedStateOf { g.puedeVolver() } }
+    val cerrarTeclado = { teclado?.hide(); foco.clearFocus() }
     Column(
         modifier
             .background(MaterialTheme.extra.boleta, MaterialTheme.shapes.small)
@@ -336,13 +382,13 @@ private fun Tarjeta(g: Guia, indice: Int, paso: PasoGuia, modifier: Modifier) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (!ultimo) {
-                TextButton(onClick = g::terminar) { Text("Saltar guía", color = colores.onSurfaceVariant) }
+                TextButton(onClick = { cerrarTeclado(); g.terminar() }) { Text("Saltar guía", color = colores.onSurfaceVariant) }
             }
             Spacer(Modifier.weight(1f))
-            if (g.puedeVolver()) TextButton(onClick = g::atras) { Text("Atrás", color = colores.onSurface) }
+            if (puedeVolver) TextButton(onClick = { cerrarTeclado(); g.atras() }) { Text("Atrás", color = colores.onSurface) }
             if (paso.avance == Avance.BOTON) {
                 Button(
-                    onClick = g::siguiente,
+                    onClick = { cerrarTeclado(); g.siguiente() },
                     shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(containerColor = colores.primary),
                 ) {

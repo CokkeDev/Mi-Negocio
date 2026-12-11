@@ -284,7 +284,7 @@ fun ConfiguracionScreen(
 
             item {
                 Text(
-                    "Mi Negocio · versión 1.0 · funciona sin internet",
+                    "Mi Negocio · versión 1.1.1 · funciona sin internet",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

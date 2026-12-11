@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -96,6 +100,11 @@ fun MainNavigation() {
         NavDisplay(
             backStack = backStack,
             onBack = volver,
+            // La animación por defecto dura ~700 ms: la guía esperaba a que terminara para
+            // marcar lo siguiente y se sentía trabada. Un fundido corto la deja fluida.
+            transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
+            popTransitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
+            predictivePopTransitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
