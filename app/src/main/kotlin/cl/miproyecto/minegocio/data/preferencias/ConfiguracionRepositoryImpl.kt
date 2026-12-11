@@ -36,6 +36,8 @@ class ConfiguracionRepositoryImpl(context: Context) : ConfiguracionRepository {
             tema = runCatching { Tema.valueOf(prefs.getString(TEMA, null) ?: "") }
                 .getOrDefault(porDefecto.tema),
             ultimoRespaldo = prefs.getLong(ULTIMO_RESPALDO, 0L).takeIf { it > 0 },
+            tutorialVisto = prefs.getBoolean(TUTORIAL_VISTO, porDefecto.tutorialVisto),
+            inicioGuia = prefs.getLong(INICIO_GUIA, porDefecto.inicioGuia),
         )
     }
 
@@ -49,6 +51,8 @@ class ConfiguracionRepositoryImpl(context: Context) : ConfiguracionRepository {
             putBoolean(VIBRAR, c.vibrarAlAgregar)
             putString(TEMA, c.tema.name)
             putLong(ULTIMO_RESPALDO, c.ultimoRespaldo ?: 0L)
+            putBoolean(TUTORIAL_VISTO, c.tutorialVisto)
+            putLong(INICIO_GUIA, c.inicioGuia)
         }
     }
 
@@ -61,5 +65,7 @@ class ConfiguracionRepositoryImpl(context: Context) : ConfiguracionRepository {
         const val VIBRAR = "vibrar_agregar"
         const val TEMA = "tema"
         const val ULTIMO_RESPALDO = "ultimo_respaldo"
+        const val TUTORIAL_VISTO = "tutorial_visto"
+        const val INICIO_GUIA = "inicio_guia"
     }
 }

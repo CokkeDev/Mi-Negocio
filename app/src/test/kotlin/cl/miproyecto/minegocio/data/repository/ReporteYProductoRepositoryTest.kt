@@ -240,4 +240,39 @@ class ReporteYProductoRepositoryTest {
             runBlocking { db.crearProducto("Dos", 100, sku = "555") }
         }
     }
+
+    // ── LIMPIEZA DE LA GUÍA ──
+
+    @Test
+    fun guia_borra_solo_lo_creado_despues_de_la_marca() = runTest {
+        // Datos reales de la tienda, antes de la guía.
+        val real = db.crearProducto("Arroz", 1_500)
+        db.crearLote(real, 1_000, unidades = 10)
+        val marca = productos.ultimoId()
+
+        // Lo que se crea durante la guía (con una merma, para probar que también se borra).
+        val practica = db.crearProducto("Leche", 1_190)
+        val lote = db.crearLote(practica, 800, unidades = 12)
+        merma.registrarMerma(lote, cantidad = 1, motivo = "Vencido", nota = null)
+
+        productos.borrarCreadosDespuesDe(marca)
+
+        assertEquals(listOf("Arroz"), productos.obtenerConStock().first().map { it.producto.nombre })
+        assertTrue(productos.obtenerEliminados().first().isEmpty()) // se borró de verdad, no a "eliminados"
+        assertTrue(db.loteDao().obtenerPorProductoUnaVez(practica).isEmpty())
+        val r = reportes.resumen(ahora - DIA, ahora + DIA).first()
+        assertEquals(0, r.merma)
+        assertEquals(10, productos.obtenerConStock().first().single().stock)
+    }
+
+    @Test
+    fun guia_sin_productos_previos_deja_la_base_vacia() = runTest {
+        val marca = productos.ultimoId()
+        assertEquals(0L, marca)
+        db.crearLote(db.crearProducto("Pan", 2_190), 1_500, unidades = 10)
+
+        productos.borrarCreadosDespuesDe(marca)
+
+        assertTrue(productos.obtenerConStock().first().isEmpty())
+    }
 }

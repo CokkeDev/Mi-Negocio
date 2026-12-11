@@ -1,69 +1,82 @@
 package cl.miproyecto.minegocio.presentation.productos
 
+import cl.miproyecto.minegocio.core.ui.ObjetivoGuia
+import cl.miproyecto.minegocio.core.ui.objetivoGuia
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import cl.miproyecto.minegocio.core.ui.spConTope
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.miproyecto.minegocio.core.ui.AvatarProducto
 import cl.miproyecto.minegocio.core.ui.BarraInferior
+import cl.miproyecto.minegocio.core.ui.Boleta
 import cl.miproyecto.minegocio.core.ui.BotonPrincipal
-import cl.miproyecto.minegocio.core.ui.Etiqueta
 import cl.miproyecto.minegocio.core.ui.EstadoVacio
+import cl.miproyecto.minegocio.core.ui.Etiqueta
+import cl.miproyecto.minegocio.core.ui.FilaDato
 import cl.miproyecto.minegocio.core.ui.Iconos
+import cl.miproyecto.minegocio.core.ui.LineaPunteada
 import cl.miproyecto.minegocio.core.ui.Pestana
+import cl.miproyecto.minegocio.core.ui.spConTope
 import cl.miproyecto.minegocio.core.utils.diasHasta
 import cl.miproyecto.minegocio.core.utils.fechaLarga
 import cl.miproyecto.minegocio.core.utils.formatoDiaMes
 import cl.miproyecto.minegocio.core.utils.formatoPesos
 import cl.miproyecto.minegocio.domain.model.Configuracion
 import cl.miproyecto.minegocio.domain.model.ProductoResumen
+import cl.miproyecto.minegocio.domain.model.ResumenPeriodo
+import cl.miproyecto.minegocio.ui.theme.FuenteCifras
+import cl.miproyecto.minegocio.ui.theme.esOscuro
 import cl.miproyecto.minegocio.ui.theme.extra
 
-// PANTALLA DE INICIO: resumen del día + lista de productos con su stock.
+// PANTALLA DE INICIO: franja mostaza con el nombre del negocio, la "boleta" del día
+// y la lista de productos con su stock.
 @Composable
 fun ListaProductosScreen(
     onAgregarClick: () -> Unit,
@@ -75,8 +88,11 @@ fun ListaProductosScreen(
     viewModel: ListaProductosViewModel = viewModel(factory = ListaProductosViewModel.Factory),
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
+    val noche = estado.configuracion.tema.esOscuro()
 
     Scaffold(
+        // Sin márgenes del sistema: la franja de arriba se pinta también detrás de la barra de estado.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { BarraInferior(Pestana.INICIO, onPestana) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -85,6 +101,9 @@ fun ListaProductosScreen(
                 text = { Text("Agregar producto") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
+                // Plano y con borde de tinta, en vez de sombra.
+                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                modifier = Modifier.objetivoGuia(ObjetivoGuia.AGREGAR_PRODUCTO).border(1.5.dp, MaterialTheme.extra.bordeTinta, MaterialTheme.shapes.large),
             )
         },
     ) { padding ->
@@ -92,56 +111,34 @@ fun ListaProductosScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 96.dp),
         ) {
-            // ── Encabezado: fecha, nombre del negocio, escanear y configuración ──
+            // ── Franja + boleta del día (la boleta queda montada sobre la franja) ──
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(fechaLarga(), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            estado.configuracion.nombreNegocio,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    FilledTonalIconButton(onClick = onEscanear, modifier = Modifier.size(48.dp)) {
-                        Icon(Iconos.Escanear, contentDescription = "Escanear para vender")
-                    }
-                    IconButton(onClick = onConfiguracion, modifier = Modifier.size(48.dp)) {
-                        Icon(Iconos.Configuracion, contentDescription = "Configuración")
-                    }
-                }
-            }
-            // ── Las 2 tarjetas del día ──
-            item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(top = 6.dp),
-                ) {
-                    TarjetaDia(
-                        titulo = "Ventas de hoy",
-                        valor = formatoPesos(estado.hoy.ventas),
-                        detalle = if (estado.hoy.boletas == 1) "1 boleta" else "${estado.hoy.boletas} boletas",
-                        destacada = true,
-                        modifier = Modifier.weight(1f),
+                Column {
+                    Franja(
+                        nombre = estado.configuracion.nombreNegocio,
+                        noche = noche,
+                        onModoNoche = viewModel::elegirModoNoche,
+                        onEscanear = onEscanear,
+                        onConfiguracion = onConfiguracion,
                     )
-                    TarjetaDia(
-                        titulo = "Ganancia de hoy",
-                        valor = formatoPesos(estado.hoy.ventasMenosCompras),
-                        detalle = "ventas − costo de lotes",
-                        destacada = false,
-                        negativo = estado.hoy.ventasMenosCompras < 0,
-                        modifier = Modifier.weight(1f),
+                    ResumenHoy(
+                        hoy = estado.hoy,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            // Sube la boleta 24 dp sobre la franja sin dejar un hueco abajo.
+                            .layout { medible, limites ->
+                                val pieza = medible.measure(limites)
+                                val sube = 24.dp.roundToPx()
+                                layout(pieza.width, pieza.height - sube) { pieza.place(0, -sube) }
+                            },
                     )
                 }
             }
             // ── Buscador ──
             item {
-                Buscador(estado.busqueda, viewModel::buscar, Modifier.padding(top = 6.dp))
+                Buscador(estado.busqueda, viewModel::buscar, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp))
             }
             // ── Filtros ──
             item {
@@ -149,17 +146,23 @@ fun ListaProductosScreen(
                 // en vez de aplastarse.
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
-                    Filtro("Todos · ${estado.totalProductos}", estado.filtro == FiltroProductos.TODOS) {
+                    Filtro("Todos · ${estado.totalProductos}", estado.filtro == FiltroProductos.TODOS, null) {
                         viewModel.elegirFiltro(FiltroProductos.TODOS)
                     }
-                    Filtro("Por vencer · ${estado.porVencer}", estado.filtro == FiltroProductos.POR_VENCER) {
-                        viewModel.elegirFiltro(FiltroProductos.POR_VENCER)
-                    }
-                    Filtro("Sin stock · ${estado.sinStock}", estado.filtro == FiltroProductos.SIN_STOCK) {
-                        viewModel.elegirFiltro(FiltroProductos.SIN_STOCK)
-                    }
+                    Filtro(
+                        "Por vencer · ${estado.porVencer}",
+                        estado.filtro == FiltroProductos.POR_VENCER,
+                        MaterialTheme.extra.puntoAviso,
+                    ) { viewModel.elegirFiltro(FiltroProductos.POR_VENCER) }
+                    Filtro(
+                        "Sin stock · ${estado.sinStock}",
+                        estado.filtro == FiltroProductos.SIN_STOCK,
+                        MaterialTheme.extra.barraPerdida,
+                    ) { viewModel.elegirFiltro(FiltroProductos.SIN_STOCK) }
                 }
             }
 
@@ -177,7 +180,7 @@ fun ListaProductosScreen(
                 }
                 // Hay productos, pero ninguno coincide con la búsqueda o el filtro.
                 estado.productos.isEmpty() -> item {
-                    Column(Modifier.padding(vertical = 24.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 24.dp)) {
                         // Se dice QUÉ se buscó: la búsqueda se conserva al volver desde otra pantalla
                         // y antes la lista parecía vacía sin saber por qué.
                         Text(
@@ -209,38 +212,110 @@ fun ListaProductosScreen(
     }
 }
 
+// Franja mostaza (café oscuro de noche): fecha, nombre del negocio y los botones de arriba.
 @Composable
-private fun TarjetaDia(
-    titulo: String,
-    valor: String,
-    detalle: String,
-    destacada: Boolean,
-    modifier: Modifier,
-    // Si el valor es negativo se muestra en rojo (no en verde).
-    negativo: Boolean = false,
+private fun Franja(
+    nombre: String,
+    noche: Boolean,
+    onModoNoche: (Boolean) -> Unit,
+    onEscanear: () -> Unit,
+    onConfiguracion: () -> Unit,
 ) {
-    val colores = MaterialTheme.colorScheme
+    val extra = MaterialTheme.extra
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (destacada) colores.primary else colores.surfaceContainerLowest)
-            .then(if (destacada) Modifier else Modifier.border(1.dp, colores.surfaceVariant, RoundedCornerShape(16.dp)))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(extra.franja)
+            .statusBarsPadding()
+            // Abajo queda espacio para que la boleta se monte sobre la franja.
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 34.dp),
     ) {
-        val texto = if (destacada) colores.onPrimary else colores.onSurfaceVariant
-        Text(titulo, fontSize = 12.sp, color = texto)
-        Text(
-            valor,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = when {
-                destacada -> colores.onPrimary
-                negativo -> colores.error
-                else -> MaterialTheme.extra.exito
-            },
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(fechaLarga(), fontSize = 13.sp, color = extra.onFranjaSuave, modifier = Modifier.weight(1f))
+            Box(Modifier.objetivoGuia(ObjetivoGuia.MODO)) { SelectorModo(noche, onModoNoche) }
+            IconButton(onClick = onConfiguracion, modifier = Modifier.objetivoGuia(ObjetivoGuia.AJUSTES)) {
+                Icon(Iconos.Ajustes, contentDescription = "Configuración", tint = extra.onFranja)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                nombre,
+                style = MaterialTheme.typography.headlineLarge,
+                color = extra.onFranja,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            // Escanear: bloque de tinta con el ícono en el color de la franja.
+            Box(
+                Modifier
+                    .padding(end = 8.dp)
+                    .size(48.dp)
+                    .background(extra.onFranja, MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = "Escanear para vender", onClick = onEscanear),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Iconos.Escanear, contentDescription = "Escanear para vender", tint = extra.franja)
+            }
+        }
+    }
+}
+
+// Interruptor día / noche: dos cuadros con sol y luna; el elegido va relleno.
+@Composable
+private fun SelectorModo(noche: Boolean, onModoNoche: (Boolean) -> Unit) {
+    val extra = MaterialTheme.extra
+    Row(
+        Modifier
+            .border(1.5.dp, extra.onFranja, MaterialTheme.shapes.small)
+            .selectableGroup(),
+    ) {
+        OpcionModo(Iconos.Sol, "Modo día", elegida = !noche) { onModoNoche(false) }
+        OpcionModo(Iconos.Luna, "Modo noche", elegida = noche) { onModoNoche(true) }
+    }
+}
+
+@Composable
+private fun OpcionModo(icono: ImageVector, descripcion: String, elegida: Boolean, onClick: () -> Unit) {
+    val extra = MaterialTheme.extra
+    Box(
+        Modifier
+            // 44 x 40 dp: área de toque cómoda sin agrandar la franja.
+            .size(width = 44.dp, height = 40.dp)
+            .background(if (elegida) extra.onFranja else Color.Transparent, MaterialTheme.shapes.extraSmall)
+            .selectable(selected = elegida, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icono,
+            contentDescription = descripcion,
+            tint = if (elegida) extra.franja else extra.onFranjaSuave,
+            modifier = Modifier.size(20.dp),
         )
-        Text(detalle, fontSize = 12.sp, color = texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// La "boleta" del día: ventas y ganancia en letra de máquina, separadas por una línea punteada.
+@Composable
+private fun ResumenHoy(hoy: ResumenPeriodo, modifier: Modifier) {
+    val colores = MaterialTheme.colorScheme
+    Boleta(modifier) {
+        Text(
+            if (hoy.boletas == 1) "HOY · 1 BOLETA" else "HOY · ${hoy.boletas} BOLETAS",
+            style = MaterialTheme.typography.labelMedium,
+            color = colores.primary,
+        )
+        FilaDato("Ventas", formatoPesos(hoy.ventas), destacado = true, tamanoValor = 20.sp)
+        // Si la ganancia es negativa se muestra en rojo (no en verde).
+        FilaDato(
+            "Ganancia",
+            formatoPesos(hoy.ventasMenosCompras),
+            colorValor = if (hoy.ventasMenosCompras < 0) colores.error else MaterialTheme.extra.exito,
+            destacado = true,
+            tamanoValor = 20.sp,
+        )
+        LineaPunteada()
+        Text("Ganancia = ventas − costo de lotes", style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
     }
 }
 
@@ -250,9 +325,9 @@ private fun Buscador(texto: String, onCambio: (String) -> Unit, modifier: Modifi
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 16.dp),
+            .background(MaterialTheme.extra.boleta, MaterialTheme.shapes.small)
+            .border(1.5.dp, MaterialTheme.extra.bordeTinta, MaterialTheme.shapes.small)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -278,81 +353,73 @@ private fun Buscador(texto: String, onCambio: (String) -> Unit, modifier: Modifi
     }
 }
 
+// Filtro con un punto de color que dice de qué trata (naranjo = por vencer, tomate = sin stock).
+// El elegido va en tinta con letra clara.
 @Composable
-private fun Filtro(texto: String, seleccionado: Boolean, onClick: () -> Unit) {
+private fun Filtro(texto: String, seleccionado: Boolean, punto: Color?, onClick: () -> Unit) {
+    val colores = MaterialTheme.colorScheme
     FilterChip(
         selected = seleccionado,
         onClick = onClick,
         label = { Text(texto, fontSize = spConTope(13f), maxLines = 1, softWrap = false) },
+        leadingIcon = punto?.let {
+            { Box(Modifier.size(8.dp).background(it, MaterialTheme.shapes.extraSmall)) }
+        },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedContainerColor = colores.onSurface,
+            selectedLabelColor = colores.surface,
         ),
-        border = if (seleccionado) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = if (seleccionado) null else BorderStroke(1.5.dp, MaterialTheme.extra.bordeTinta),
     )
 }
 
-// Una tarjeta de producto. Si no tiene stock se ve en gris con borde punteado.
+// Una fila de producto (sin tarjeta): separada por una línea fina, como un renglón de libreta.
+// Si no tiene stock se ve pálida.
 @Composable
 private fun FilaProducto(resumen: ProductoResumen, config: Configuracion, onClick: () -> Unit) {
     val producto = resumen.producto
     val apagado = resumen.stock == 0
     val colores = MaterialTheme.colorScheme
-    val colorBorde = colores.outlineVariant
-    val forma = RoundedCornerShape(16.dp)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(forma)
-            .background(if (apagado) colores.surfaceContainer else colores.surfaceContainerLowest)
-            .then(
-                if (apagado) Modifier.drawBehind {
-                    // Borde punteado: PathEffect.dashPathEffect dibuja rayas de 8 px con espacios de 6 px.
-                    drawRoundRect(
-                        color = colorBorde,
-                        style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))),
-                        cornerRadius = CornerRadius(16.dp.toPx()),
-                    )
-                } else Modifier,
-            )
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        AvatarProducto(producto.nombre, producto.urlImagen, apagado = apagado)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                producto.nombre,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (apagado) colores.onSurfaceVariant else colores.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                subtitulo(resumen),
-                fontSize = 13.sp,
-                color = colores.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    Column(Modifier.clickable(onClick = onClick)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(if (apagado) 0.55f else 1f)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AvatarProducto(producto.nombre, producto.urlImagen, tamano = 44.dp, apagado = apagado)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    producto.nombre,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    subtitulo(resumen),
+                    fontSize = 13.sp,
+                    color = colores.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val stockBajo = !apagado && resumen.stock < config.stockBajo
+                Text(
+                    "${resumen.stock} u.",
+                    fontSize = 17.sp,
+                    fontFamily = FuenteCifras,
+                    fontWeight = FontWeight.Bold,
+                    color = if (stockBajo) colores.error else colores.onSurface,
+                )
+                EtiquetaVencimiento(resumen, config)
+            }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val stockBajo = !apagado && resumen.stock < config.stockBajo
-            Text(
-                "${resumen.stock} u.",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = when {
-                    apagado -> colores.onSurfaceVariant
-                    stockBajo -> colores.error
-                    else -> colores.onSurface
-                },
-            )
-            EtiquetaVencimiento(resumen, config)
-        }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colores.outlineVariant)
     }
 }
 

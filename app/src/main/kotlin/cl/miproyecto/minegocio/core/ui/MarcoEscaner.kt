@@ -32,6 +32,8 @@ fun MarcoEscaner(
     linterna: Boolean,
     onLinterna: () -> Unit,
     modifier: Modifier = Modifier,
+    // Para que la guía pueda señalar la X de cerrar.
+    objetivoCerrar: ObjetivoGuia? = null,
     // false = sin permiso de cámara: se esconden el recuadro y el texto de ayuda
     // para que no se encimen con el mensaje de "Dar permiso".
     mostrarVisor: Boolean = true,
@@ -44,7 +46,7 @@ fun MarcoEscaner(
                 .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onCerrar) { Icon(Iconos.Cerrar, contentDescription = "Cerrar", tint = claro) }
+            IconButton(onClick = onCerrar, modifier = if (objetivoCerrar != null) Modifier.objetivoGuia(objetivoCerrar) else Modifier) { Icon(Iconos.Cerrar, contentDescription = "Cerrar", tint = claro) }
             Text(
                 titulo,
                 color = claro,

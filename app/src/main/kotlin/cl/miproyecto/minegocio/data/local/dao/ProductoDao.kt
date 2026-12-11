@@ -3,6 +3,7 @@ package cl.miproyecto.minegocio.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import cl.miproyecto.minegocio.data.local.entity.ProductoEntity
 import cl.miproyecto.minegocio.data.local.relacion.ProductoConStock
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +57,30 @@ interface ProductoDao {
     // Devuelve el id (número) que SQLite le dio al producto nuevo.
     @Insert
     suspend fun insertar(producto: ProductoEntity): Long
+
+    // ── Limpieza de la guía ──
+    // El id más alto que existe (0 si no hay productos). Los ids nunca se reutilizan
+    // (autoGenerate = AUTOINCREMENT), así que todo lo creado después tendrá un id mayor.
+    @Query("SELECT COALESCE(MAX(id_producto), 0) FROM producto")
+    suspend fun ultimoId(): Long
+
+    @Query("DELETE FROM perdida WHERE id_lote IN (SELECT id_lote FROM lote WHERE id_producto > :idProducto)")
+    suspend fun borrarPerdidasDespuesDe(idProducto: Long)
+
+    @Query("DELETE FROM lote WHERE id_producto > :idProducto")
+    suspend fun borrarLotesDespuesDe(idProducto: Long)
+
+    @Query("DELETE FROM producto WHERE id_producto > :idProducto")
+    suspend fun borrarProductosDespuesDe(idProducto: Long)
+
+    // Borra de verdad (no a "eliminados") los productos con id mayor, con sus lotes y mermas.
+    // Todo o nada: si un lote ya tiene ventas, la base lo impide y no se borra nada.
+    @Transaction
+    suspend fun borrarCreadosDespuesDe(idProducto: Long) {
+        borrarPerdidasDespuesDe(idProducto)
+        borrarLotesDespuesDe(idProducto)
+        borrarProductosDespuesDe(idProducto)
+    }
 
     //Reactivar producto anteriormente insertado, devuelve la cantidad de filas modificadas (1 = ok, 0 = no existe)
     // Vuelve a poner "activo = 1" a un producto que estaba eliminado.

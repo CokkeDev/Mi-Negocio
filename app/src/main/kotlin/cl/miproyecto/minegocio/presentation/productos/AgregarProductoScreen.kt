@@ -1,5 +1,7 @@
 package cl.miproyecto.minegocio.presentation.productos
 
+import cl.miproyecto.minegocio.core.ui.ObjetivoGuia
+import cl.miproyecto.minegocio.core.ui.objetivoGuia
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,8 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -180,7 +180,7 @@ fun AgregarProductoScreen(
                     texto = if (guardando) "Guardando…" else "Agregar",
                     onClick = { viewModel.agregarProducto(nombre, sku, rutaImagen, precio) },
                     habilitado = !guardando && !guardandoFoto,
-                    modifier = Modifier.weight(2f),
+                    modifier = Modifier.weight(2f).objetivoGuia(ObjetivoGuia.GUARDAR_PRODUCTO),
                 )
             }
         },
@@ -201,6 +201,7 @@ fun AgregarProductoScreen(
 
             // ── Nombre ──
             Campo(
+                modifier = Modifier.objetivoGuia(ObjetivoGuia.NOMBRE_PRODUCTO),
                 etiqueta = "Nombre *",
                 valor = nombre,
                 onCambio = { nombre = it; viewModel.limpiarError() },
@@ -227,12 +228,13 @@ fun AgregarProductoScreen(
                 FilledTonalButton(
                     onClick = { escaneando = true },
                     modifier = Modifier
+                        .objetivoGuia(ObjetivoGuia.ESCANEAR_PRODUCTO)
                         // Si el campo de código muestra un error debajo, el botón sube para
                         // seguir alineado con la caja de texto y no con el mensaje.
                         // (El padding va ANTES de height, si no achica el botón.)
                         .padding(bottom = if (yaExiste?.porCodigo == true) 24.dp else 0.dp)
                         .height(56.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.small,
                 ) {
                     Icon(Iconos.Escanear, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text("  Escanear")
@@ -241,6 +243,7 @@ fun AgregarProductoScreen(
 
             // ── Precio de venta ──
             Campo(
+                modifier = Modifier.objetivoGuia(ObjetivoGuia.PRECIO_PRODUCTO),
                 etiqueta = "Precio de venta *",
                 valor = precio,
                 onCambio = { precio = soloDigitos(it); viewModel.limpiarError() },
@@ -259,7 +262,7 @@ fun AgregarProductoScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.secondaryContainer)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -358,14 +361,14 @@ private fun SelectorFoto(ruta: String?, cargando: Boolean, onClick: () -> Unit) 
         modifier = Modifier
             .fillMaxWidth()
             .height(168.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(colores.surfaceContainer)
             .drawBehind {
                 if (imagen == null) {
                     drawRoundRect(
                         color = colorBorde,
                         style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
-                        cornerRadius = CornerRadius(20.dp.toPx()),
+                        cornerRadius = CornerRadius(4.dp.toPx()),
                     )
                 }
             }
@@ -384,7 +387,7 @@ private fun SelectorFoto(ruta: String?, cargando: Boolean, onClick: () -> Unit) 
                 Box(
                     Modifier
                         .size(56.dp)
-                        .clip(CircleShape)
+                        .clip(MaterialTheme.shapes.small)
                         .background(colores.secondaryContainer),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Iconos.Camara, contentDescription = null, tint = colores.primary) }

@@ -1,5 +1,7 @@
 package cl.miproyecto.minegocio.presentation.gastos
 
+import cl.miproyecto.minegocio.core.ui.ObjetivoGuia
+import cl.miproyecto.minegocio.core.ui.objetivoGuia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +12,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -27,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.miproyecto.minegocio.core.ui.BarraInferior
+import cl.miproyecto.minegocio.core.ui.Boleta
 import cl.miproyecto.minegocio.core.ui.BotonPrincipal
 import cl.miproyecto.minegocio.core.ui.Campo
 import cl.miproyecto.minegocio.core.ui.EstadoVacio
@@ -72,6 +76,7 @@ import cl.miproyecto.minegocio.domain.model.CategoriaGasto
 import cl.miproyecto.minegocio.domain.model.Gasto
 import cl.miproyecto.minegocio.presentation.lotes.localAUtc
 import cl.miproyecto.minegocio.presentation.lotes.utcALocal
+import cl.miproyecto.minegocio.ui.theme.FuenteCifras
 import cl.miproyecto.minegocio.ui.theme.extra
 
 // GASTOS: lo que se paga que no es mercadería (luz, arriendo, transporte...).
@@ -85,6 +90,8 @@ fun GastosScreen(
     var aEliminar by remember { mutableStateOf<Gasto?>(null) }
 
     Scaffold(
+        // La franja de arriba se pinta también detrás de la barra de estado.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { BarraInferior(Pestana.GASTOS, onPestana) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -93,6 +100,9 @@ fun GastosScreen(
                 text = { Text("Agregar gasto") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
+                // Plano y con borde de tinta, igual que en Inicio.
+                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                modifier = Modifier.objetivoGuia(ObjetivoGuia.AGREGAR_GASTO).border(1.5.dp, MaterialTheme.extra.bordeTinta, MaterialTheme.shapes.large),
             )
         },
     ) { padding ->
@@ -100,11 +110,11 @@ fun GastosScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Text("Gastos", fontSize = 26.sp, fontWeight = FontWeight.Medium) }
-            item { ResumenMes(estado) }
+            item { Franja(estado) }
+            item { ResumenMes(estado, Modifier.padding(horizontal = 16.dp)) }
 
             if (estado.estaSemana.isEmpty() && estado.antes.isEmpty()) {
                 item {
@@ -150,65 +160,84 @@ fun GastosScreen(
     }
 }
 
+// Título de sección con una raya de tinta arriba (como en Reportes).
 @Composable
 private fun Subtitulo(texto: String) {
-    Text(texto, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        HorizontalDivider(thickness = 1.5.dp, color = MaterialTheme.extra.bordeTinta)
+        Text(texto, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+    }
 }
 
-// Total del mes, % de las ventas y la barra de colores por categoría.
-@OptIn(ExperimentalLayoutApi::class)
+// Franja cobalto: título, mes, total gastado en grande y qué parte de las ventas es.
 @Composable
-private fun ResumenMes(estado: GastosUiState) {
-    val colores = MaterialTheme.colorScheme
-    val coloresCategoria = MaterialTheme.extra.categorias
+private fun Franja(estado: GastosUiState) {
+    val extra = MaterialTheme.extra
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colores.surfaceContainerLowest)
-            .border(1.dp, colores.surfaceVariant, RoundedCornerShape(20.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(extra.franjaGastos)
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
     ) {
+        Text("Gastos", style = MaterialTheme.typography.headlineLarge, color = extra.onFranjaGastos)
+        Text(
+            "Total de ${nombreMes(System.currentTimeMillis()).lowercase()}",
+            fontSize = 13.sp,
+            color = extra.onFranjaGastos.copy(alpha = 0.85f),
+            modifier = Modifier.padding(top = 10.dp),
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(nombreMes(System.currentTimeMillis()), fontSize = 13.sp, color = colores.onSurfaceVariant)
-                val total = formatoPesos(estado.totalMes)
-                // Con totales muy grandes se achica la letra para que no se parta en varias líneas.
-                Text(
-                    total,
-                    fontSize = if (total.length > 12) 20.sp else 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-            }
+            val total = formatoPesos(estado.totalMes)
+            // Con totales muy grandes se achica la letra para que no se parta en varias líneas.
+            Text(
+                total,
+                fontSize = if (total.length > 12) 24.sp else 34.sp,
+                fontFamily = FuenteCifras,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-1).sp,
+                color = extra.cifraFranja,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
             estado.porcentajeDeVentas?.let {
                 Text(
                     "$it% de las ventas",
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    color = colores.onSecondaryContainer,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colores.secondaryContainer)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.extraSmall)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }
+    }
+}
+
+// La barra de colores por categoría, en forma de boleta.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ResumenMes(estado: GastosUiState, modifier: Modifier) {
+    val colores = MaterialTheme.colorScheme
+    val coloresCategoria = MaterialTheme.extra.categorias
+    Boleta(modifier) {
+        Text("POR CATEGORÍA", style = MaterialTheme.typography.labelMedium, color = colores.primary)
         if (estado.porCategoria.isNotEmpty()) {
             // La barra: cada categoría ocupa un ancho proporcional a lo que se gastó.
             Row(
                 Modifier
+                    .padding(top = 4.dp)
                     .fillMaxWidth()
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(6.dp)),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    .height(14.dp)
+                    .border(1.5.dp, MaterialTheme.extra.bordeTinta),
             ) {
                 estado.porCategoria.forEach { (categoria, monto) ->
                     Box(
                         Modifier
                             .weight(monto.toFloat().coerceAtLeast(1f))
-                            .height(12.dp)
+                            .height(14.dp)
                             .background(coloresCategoria[categoria.ordinal]),
                     )
                 }
@@ -219,10 +248,10 @@ private fun ResumenMes(estado: GastosUiState) {
                         Box(
                             Modifier
                                 .size(10.dp)
-                                .clip(CircleShape)
-                                .background(coloresCategoria[categoria.ordinal]),
+                                .background(coloresCategoria[categoria.ordinal], MaterialTheme.shapes.extraSmall),
                         )
-                        Text("${categoria.etiqueta} ${formatoPesos(monto)}", fontSize = 12.sp, color = colores.onSurfaceVariant)
+                        Text(categoria.etiqueta, fontSize = 12.sp, color = colores.onSurfaceVariant)
+                        Text(formatoPesos(monto), fontSize = 12.sp, fontFamily = FuenteCifras, color = colores.onSurface)
                     }
                 }
             }
@@ -232,22 +261,17 @@ private fun ResumenMes(estado: GastosUiState) {
     }
 }
 
+// Lista sin tarjeta: renglones separados por una línea fina, como una libreta.
 @Composable
 private fun ListaGastos(gastos: List<Gasto>, onTocar: (Gasto) -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .padding(horizontal = 14.dp),
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         gastos.forEachIndexed { i, gasto ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clickable { onTocar(gasto) }
-                    .padding(vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -255,8 +279,7 @@ private fun ListaGastos(gastos: List<Gasto>, onTocar: (Gasto) -> Unit) {
                 Box(
                     Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
-                        .background(fondo),
+                        .background(fondo, MaterialTheme.shapes.small),
                     contentAlignment = Alignment.Center,
                 ) { Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(20.dp)) }
                 Column(Modifier.weight(1f)) {
@@ -267,23 +290,23 @@ private fun ListaGastos(gastos: List<Gasto>, onTocar: (Gasto) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(formatoPesos(-gasto.monto), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(formatoPesos(-gasto.monto), fontSize = 15.sp, fontFamily = FuenteCifras, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
-// Ícono y colores de cada categoría (como en el diseño).
+// Ícono y colores de cada categoría: el mismo color que en la barra del resumen.
 @Composable
 private fun estiloCategoria(categoria: CategoriaGasto): Triple<ImageVector, Color, Color> {
-    val c = MaterialTheme.colorScheme
-    return when (categoria) {
-        CategoriaGasto.SERVICIOS -> Triple(Iconos.Rayo, c.secondaryContainer, c.primary)
-        CategoriaGasto.ARRIENDO -> Triple(Iconos.Casa, c.surfaceVariant, c.secondary)
-        CategoriaGasto.TRANSPORTE -> Triple(Iconos.Camion, c.tertiaryContainer, c.tertiary)
-        CategoriaGasto.INSUMOS -> Triple(Iconos.Bolsa, c.surfaceContainerHighest, c.onSurfaceVariant)
-        CategoriaGasto.OTROS -> Triple(Iconos.Puntos, c.surfaceContainerHighest, c.onSurfaceVariant)
+    val icono = when (categoria) {
+        CategoriaGasto.SERVICIOS -> Iconos.Rayo
+        CategoriaGasto.ARRIENDO -> Iconos.Casa
+        CategoriaGasto.TRANSPORTE -> Iconos.Camion
+        CategoriaGasto.INSUMOS -> Iconos.Bolsa
+        CategoriaGasto.OTROS -> Iconos.Puntos
     }
+    return Triple(icono, MaterialTheme.extra.categorias[categoria.ordinal], MaterialTheme.extra.onAvatar)
 }
 
 // Hoja de abajo con el formulario para agregar un gasto.
@@ -339,7 +362,7 @@ private fun HojaAgregarGasto(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .clickable { calendario = true }
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

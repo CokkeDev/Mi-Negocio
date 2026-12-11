@@ -20,6 +20,10 @@ interface ProductoRepository {
     // Elimina (lógicamente) un producto. Devuelve las filas cambiadas.
     suspend fun eliminar(idProducto: Long): Int
 
+    // Para la guía: el id del último producto, y borrar todo lo creado después de él.
+    suspend fun ultimoId(): Long
+    suspend fun borrarCreadosDespuesDe(idProducto: Long)
+
     // Los productos activos.
     fun obtenerActivos(): Flow<List<Producto>>
 

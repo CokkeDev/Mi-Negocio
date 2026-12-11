@@ -1,5 +1,7 @@
 package cl.miproyecto.minegocio.presentation.ventas
 
+import cl.miproyecto.minegocio.core.ui.ObjetivoGuia
+import cl.miproyecto.minegocio.core.ui.objetivoGuia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,8 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -47,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -63,6 +62,9 @@ import cl.miproyecto.minegocio.core.ui.BotonPrincipal
 import cl.miproyecto.minegocio.core.ui.BotonSecundario
 import cl.miproyecto.minegocio.core.ui.EscanerCodigo
 import cl.miproyecto.minegocio.core.ui.EstadoVacio
+import cl.miproyecto.minegocio.core.ui.FormaBoleta
+import cl.miproyecto.minegocio.ui.theme.FuenteCifras
+import cl.miproyecto.minegocio.ui.theme.extra
 import cl.miproyecto.minegocio.core.ui.Iconos
 import cl.miproyecto.minegocio.core.ui.MarcoEscaner
 import cl.miproyecto.minegocio.core.ui.Mensajero
@@ -140,6 +142,7 @@ fun VentaScreen(
                 mostrarVisor = hayCamara,
                 titulo = "Nueva venta",
                 onCerrar = salir,
+                objetivoCerrar = ObjetivoGuia.CERRAR_VENTA,
                 linterna = linterna,
                 onLinterna = { linterna = !linterna },
                 modifier = Modifier.fillMaxSize(),
@@ -164,11 +167,10 @@ fun VentaScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (estado.lineas.isEmpty()) "Boleta" else "Boleta · ${if (estado.unidades == 1) "1 unidad" else "${estado.unidades} unidades"}",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { elegirProducto = true }) {
+                    TextButton(onClick = { elegirProducto = true }, modifier = Modifier.objetivoGuia(ObjetivoGuia.SIN_CODIGO)) {
                         Icon(Iconos.Agregar, contentDescription = null, modifier = Modifier.size(20.dp))
                         Text(" Sin código", fontSize = 14.sp)
                     }
@@ -181,11 +183,13 @@ fun VentaScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
+                    // La lista de la venta se ve como una boleta de papel (borde de abajo en zigzag).
                     LazyColumn(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            .background(MaterialTheme.extra.boleta, FormaBoleta)
+                            .border(1.5.dp, MaterialTheme.extra.bordeTinta, FormaBoleta)
+                            .clip(FormaBoleta),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 14.dp),
                     ) {
                         items(estado.lineas, key = { it.idProducto }) { linea ->
                             FilaBoleta(
@@ -193,7 +197,7 @@ fun VentaScreen(
                                 onMenos = { viewModel.restar(linea.idProducto) },
                                 onMas = { viewModel.sumar(linea.idProducto) },
                             )
-                            if (linea != estado.lineas.last()) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainer)
+                            if (linea != estado.lineas.last()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
@@ -204,14 +208,19 @@ fun VentaScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .background(MaterialTheme.extra.boleta)
                     .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+                    .objetivoGuia(ObjetivoGuia.TOTAL_VENTA),
+            ) {
+            // Raya de tinta arriba, como el corte del total en una boleta.
+            HorizontalDivider(thickness = 1.5.dp, color = MaterialTheme.extra.bordeTinta)
+            Column(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Total", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text(formatoPesos(estado.total), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("TOTAL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(formatoPesos(estado.total), fontSize = 30.sp, fontFamily = FuenteCifras, fontWeight = FontWeight.Bold)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BotonSecundario("Rechazar", salir, Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
@@ -223,6 +232,7 @@ fun VentaScreen(
                         modifier = Modifier.weight(2f),
                     )
                 }
+            }
             }
     }
 
@@ -319,9 +329,10 @@ private fun AvisoFlotante(aviso: AvisoVenta) {
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp)
-            .shadow(6.dp, RoundedCornerShape(12.dp))
-            .clip(RoundedCornerShape(12.dp))
+            // Plano con borde de tinta, sin sombra (igual que el resto de la app).
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.inverseSurface)
+            .border(1.5.dp, MaterialTheme.extra.bordeTinta, MaterialTheme.shapes.small)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -365,25 +376,28 @@ private fun FilaBoleta(linea: LineaVenta, onMenos: () -> Unit, onMas: () -> Unit
                 onClick = onMenos,
                 modifier = Modifier
                     .size(36.dp)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    .border(1.5.dp, MaterialTheme.extra.bordeTinta, MaterialTheme.shapes.small),
+                shape = MaterialTheme.shapes.small,
             ) {
                 Icon(
                     if (linea.cantidad == 1) Iconos.Eliminar else Iconos.Quitar,
                     contentDescription = if (linea.cantidad == 1) "Quitar de la boleta" else "Quitar una",
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
             Text(
                 linea.cantidad.toString(),
                 modifier = Modifier.width(28.dp),
                 textAlign = TextAlign.Center,
+                fontFamily = FuenteCifras,
                 fontWeight = FontWeight.Bold,
             )
             FilledTonalIconButton(
                 onClick = onMas,
                 enabled = linea.cantidad < linea.stock,
                 modifier = Modifier.size(36.dp),
+                shape = MaterialTheme.shapes.small,
             ) { Icon(Iconos.Agregar, contentDescription = "Agregar una", modifier = Modifier.size(18.dp)) }
         }
         Text(
@@ -392,7 +406,8 @@ private fun FilaBoleta(linea: LineaVenta, onMenos: () -> Unit, onMas: () -> Unit
             // de partirse en dos líneas ("$3.50" / "0").
             modifier = Modifier.widthIn(min = 72.dp),
             textAlign = TextAlign.End,
-            fontWeight = FontWeight.Medium,
+            fontFamily = FuenteCifras,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
         )
@@ -424,7 +439,7 @@ private fun SelectorProducto(
                 placeholder = { Text("Buscar producto") },
                 leadingIcon = { Icon(Iconos.Buscar, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(24.dp),
+                shape = MaterialTheme.shapes.small,
             )
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(lista, key = { it.producto.idProducto }) { resumen ->
@@ -432,7 +447,7 @@ private fun SelectorProducto(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .clickable { onElegir(resumen) }
                             .padding(vertical = 8.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
