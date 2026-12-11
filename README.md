@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icono.svg" width="128" alt="Ícono de Mi Negocio">
+<img src="docs/icono.png" width="128" alt="Ícono de Mi Negocio">
 
 # Mi Negocio
 
@@ -14,7 +14,8 @@ y saber cuánto ganas de verdad, sin crear cuentas y sin que tus datos salgan de
 ![Room](https://img.shields.io/badge/Room-SQLite-00506E)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
 ![Offline](https://img.shields.io/badge/funciona-sin%20internet-FFB951)
-![Tests](https://img.shields.io/badge/tests-43%20pasando-2E7D32)
+![Tests](https://img.shields.io/badge/tests-95%20pasando-2E7D32)
+![CI](https://github.com/CokkeDev/Mi-Negocio/actions/workflows/ci.yml/badge.svg)
 
 </div>
 
@@ -26,7 +27,7 @@ y saber cuánto ganas de verdad, sin crear cuentas y sin que tus datos salgan de
 |:---:|:---:|:---:|
 | <img src="docs/capturas/inicio.png" width="230" alt="Pantalla de inicio con ventas y ganancia del día"> | <img src="docs/capturas/venta.png" width="230" alt="Venta con escáner de códigos y boleta"> | <img src="docs/capturas/detalle.png" width="230" alt="Detalle del producto con sus lotes"> |
 | **Reportes** | **Gastos** | **Tema oscuro** |
-| <img src="docs/capturas/reportes.png" width="230" alt="Reportes con ganancia neta y gráfico por mes"> | <img src="docs/capturas/gastos.png" width="230" alt="Gastos del mes por categoría"> | <img src="docs/capturas/tema-oscuro.png" width="230" alt="Pantalla de inicio en tema oscuro"> |
+| <img src="docs/capturas/reportes.png" width="230" alt="Reportes con ganancia neta y gráfico por mes"> | <img src="docs/capturas/gastos.png" width="230" alt="Gastos del mes por categoría"> | <img src="docs/capturas/tema-oscuro.png" width="230" alt="Pantalla de inicio en modo noche"> |
 
 ## 💡 El problema
 
@@ -36,17 +37,19 @@ Mi Negocio hace exactamente eso y todo queda guardado en el propio teléfono.
 
 ## ✨ Funcionalidades
 
+- **Guía interactiva**: la primera vez que abres la app, un tutorial de 25 pasos te lleva por las pantallas reales. Creas un producto y un lote de práctica, que se borran al terminar o al saltar la guía, así tu tienda parte limpia.
 - **Productos**: nombre, precio de venta, código de barras (escaneado con la cámara) y foto opcional. Avisa si el producto ya existe y permite reactivar los eliminados.
-- **Lotes con vencimiento**: cada compra se ingresa como un lote con su precio de compra, unidades y fecha de vencimiento.
+- **Lotes con vencimiento**: cada compra se ingresa como un lote con su costo total, unidades y fecha de vencimiento. La app calcula el costo por unidad y los lotes se nombran por su fecha de compra.
 - **Ventas con escáner**: apuntas la cámara al código y el producto se suma a la boleta. Los productos sin código se eligen de una lista.
 - **Descuento FEFO**: al vender, el stock sale primero del lote que vence antes (*First Expired, First Out*).
-- **Ventas seguras**: cada venta se guarda en una transacción. Si falta stock, no queda nada a medias.
+- **Ventas seguras**: cada venta se guarda en una transacción. Si falta stock, no queda nada a medias y la app avisa que ya no alcanza.
+- **Sin duplicados ni desbordes**: los toques rápidos no guardan dos veces, y los montos tienen topes (por ejemplo, $10.000.000 por gasto) para que ningún total se desborde.
 - **Merma**: registra lo vencido, dañado o perdido, valorizado a precio de compra.
 - **Gastos**: luz, arriendo, transporte, insumos… agrupados por categoría y por semana.
-- **Reportes**: ganancia neta (ventas − costo − gastos − merma), gráfico de los últimos 6 meses y productos más vendidos.
+- **Reportes** por semana, mes o año: ganancia neta (ventas − compras de lotes − gastos), gráfico de los últimos 6 meses y productos más vendidos.
 - **Alertas**: productos por vencer y sin stock, con días de aviso configurables.
-- **Respaldo**: exporta e importa la base de datos a un archivo (Descargas, Drive, pendrive…). Revisa que el archivo sea un respaldo válido antes de restaurarlo.
-- **Tema claro y oscuro**, según el sistema o a elección.
+- **Respaldo**: exporta e importa un archivo `.zip` con la base de datos **y las fotos** de los productos (Descargas, Drive, pendrive…). Revisa que sea un respaldo válido antes de restaurarlo y también acepta los respaldos antiguos, sin fotos.
+- **Modo día y noche**: se cambia desde Inicio, o sigue el tema del sistema. Paleta *Soft Beige* de colores cálidos.
 
 ## 🔒 Privacidad
 
@@ -54,6 +57,7 @@ Mi Negocio hace exactamente eso y todo queda guardado en el propio teléfono.
 - El lector de códigos usa el modelo de ML Kit **incluido en la app**, así que funciona sin conexión.
 - El único permiso que pide es la **cámara**, para escanear códigos y sacar fotos de productos.
 - Todos los datos viven en una base SQLite dentro del almacenamiento privado de la app.
+- La copia de seguridad automática de Android está desactivada (`allowBackup="false"`): nada se sube a la nube de Google. El único respaldo es el que tú exportas.
 
 ## 🛠️ Tecnologías
 
@@ -62,10 +66,11 @@ Mi Negocio hace exactamente eso y todo queda guardado en el propio teléfono.
 | Lenguaje | Kotlin 2.3 |
 | Interfaz | Jetpack Compose · Material 3 |
 | Navegación | Navigation 3 |
-| Base de datos | Room 2.8 (SQLite) con migraciones automáticas |
+| Base de datos | Room 2.8 (SQLite), versión 4, con migraciones automáticas 1 → 4 |
 | Cámara y escáner | CameraX · ML Kit Barcode Scanning (modelo incluido) |
 | Arquitectura | MVVM · repositorios · inyección de dependencias manual |
-| Tests | JUnit 4 · Robolectric · kotlinx-coroutines-test |
+| Tests | JUnit 4 · Robolectric · kotlinx-coroutines-test · pruebas instrumentadas en emulador |
+| Build y calidad | R8 (minificado y recorte de recursos) · Lint · GitHub Actions · Dependabot |
 
 ## 🧱 Arquitectura
 
@@ -81,11 +86,11 @@ flowchart LR
 
 ```
 app/src/main/kotlin/cl/miproyecto/minegocio/
-├── core/           # Componentes de UI reutilizables, íconos, escáner, utilidades
+├── core/           # Componentes de UI reutilizables, guía interactiva, íconos, escáner, utilidades
 ├── data/           # Entidades y DAOs de Room, repositorios, preferencias y respaldo
-├── domain/         # Modelos del negocio, interfaces de repositorios y casos de uso (FEFO)
+├── domain/         # Modelos del negocio, interfaces de repositorios y casos de uso (FEFO, costo por unidad, topes)
 ├── presentation/   # Pantallas y ViewModels: productos, lotes, ventas, merma, gastos, reportes...
-└── ui/theme/       # Colores, tipografía y tema claro/oscuro
+└── ui/theme/       # Colores (Soft Beige), tipografía y tema claro/oscuro
 ```
 
 ## 🗃️ Modelo de datos
@@ -105,6 +110,7 @@ classDiagram
     +Int id_lote PK
     +Int id_producto FK
     +Int precio_compra
+    +Int costo_total
     +Date fecha_ingreso
     +Date fecha_vencimiento nullable
     +Int unidades_iniciales
@@ -146,6 +152,7 @@ classDiagram
 
 > La ganancia se calcula con el **precio de compra del lote** del que salió cada unidad,
 > por eso cada línea de venta guarda el lote (`id_lote`) y no solo el producto.
+> `costo_total` guarda lo realmente pagado por el lote: `precio_compra` es por unidad y está redondeado, y los reportes de compras usan el total para que cuadre al peso.
 
 ## 🔄 Flujos principales
 
@@ -282,7 +289,7 @@ sequenceDiagram
         View-->>Usuario: Venta realizada
     else Stock insuficiente o error
         VRepo->>DB: ROLLBACK
-        View-->>Usuario: No se pudo registrar la venta
+        View-->>Usuario: Ya no hay stock suficiente (o no se pudo registrar)
     end
 ```
 </details>
@@ -330,6 +337,7 @@ git clone https://github.com/CokkeDev/Mi-Negocio.git
 cd Mi-Negocio
 ./gradlew assembleDebug      # APK de prueba en app/build/outputs/apk/debug/
 ./gradlew testDebugUnitTest  # Ejecuta los tests
+./gradlew lintDebug          # Revisa el código con Lint
 ```
 
 <details>
@@ -356,24 +364,26 @@ cd Mi-Negocio
    ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
    ```
 
+El APK release se compila con R8 activo. Si cambias una librería que usa reflexión (como ML Kit), **prueba el APK release en un teléfono**: las reglas de `app/proguard-rules.pro` ya conservan ML Kit, pero un error de R8 solo aparece al ejecutar.
+
 `keystore.properties` y los archivos `.jks` están en `.gitignore` y **nunca deben subirse al repositorio**.
 </details>
 
 ## 🧪 Tests
 
-43 tests locales (se ejecutan en el computador con Robolectric, sin emulador):
+95 tests locales (se ejecutan en el computador con Robolectric, sin emulador) y 2 pruebas instrumentadas para emulador o teléfono (`androidTest`). GitHub Actions corre Lint, los tests y el build debug y release en cada PR.
 
 | Área | Qué se verifica |
 |---|---|
-| Ventas | Descuento FEFO, total y ganancia por lote, rollback si falta stock |
-| Merma y gastos | Descuento del lote, costo de la pérdida, listado y suma por categoría |
+| Ventas | Descuento FEFO, total y ganancia por lote, rollback si falta stock, doble toque, topes de boleta |
+| Merma y gastos | Descuento del lote, costo de la pérdida, listado, suma por categoría y topes |
 | Reportes | Ganancia neta, rangos de fechas, más vendidos, últimos 6 meses |
-| Productos | Stock por lotes, próximo vencimiento, eliminar/reactivar, códigos únicos |
-| Migraciones | Una base de datos de versiones anteriores (1 y 2) sube a la 3 sin perder datos |
-| Respaldo | Solo acepta respaldos válidos de Mi Negocio |
-| Utilidades | Reparto FEFO, formato de pesos, normalización de nombres |
-
-
+| Productos | Stock por lotes, próximo vencimiento, eliminar/reactivar, códigos únicos, textos de aviso |
+| Lotes | Costo por unidad redondeado, validaciones y topes |
+| Migraciones | Una base de datos de versiones anteriores (1, 2 y 3) sube a la 4 sin perder datos |
+| Respaldo | Crear y restaurar el `.zip` con fotos, aceptar respaldos antiguos y rechazar archivos que no sean de Mi Negocio |
+| Guía | Los pasos de la guía interactiva y su orden |
+| Utilidades | Reparto FEFO, formato de pesos, normalización de nombres, fechas, imágenes |
 
 <div align="center">
 
