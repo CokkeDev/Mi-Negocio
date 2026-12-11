@@ -2,7 +2,20 @@ package cl.miproyecto.minegocio.presentation.dashboard
 
 import cl.miproyecto.minegocio.core.ui.ObjetivoGuia
 import cl.miproyecto.minegocio.core.ui.objetivoGuia
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import java.text.SimpleDateFormat
+import java.util.Locale
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +80,48 @@ fun ReportesScreen(
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // Exportar: primero se elige rango y formato; luego el sistema pregunta dónde guardar.
+    var mostrarExportar by rememberSaveable { mutableStateOf(false) }
+    var rango by rememberSaveable { mutableStateOf(RangoExport.MES) }
+    var formato by rememberSaveable { mutableStateOf(FormatoExport.PDF) }
+    val guardarPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FormatoExport.PDF.mime)) { uri ->
+        if (uri != null) viewModel.exportar(uri, FormatoExport.PDF, rango)
+    }
+    val guardarExcel = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FormatoExport.EXCEL.mime)) { uri ->
+        if (uri != null) viewModel.exportar(uri, FormatoExport.EXCEL, rango)
+    }
+    if (mostrarExportar) {
+        val fecha = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(System.currentTimeMillis()) }
+        AlertDialog(
+            onDismissRequest = { mostrarExportar = false },
+            title = { Text("Exportar reporte") },
+            text = {
+                Column {
+                    Text("¿Qué periodo quieres exportar?", fontSize = 14.sp)
+                    RangoExport.entries.forEach { r ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(selected = rango == r, role = Role.RadioButton, onClick = { rango = r }),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = rango == r, onClick = null)
+                            Text(r.etiqueta, Modifier.padding(start = 8.dp, top = 10.dp, bottom = 10.dp))
+                        }
+                    }
+                    Text("Incluye resumen, boletas, detalle de ventas, gastos e inventario.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = { mostrarExportar = false; guardarPdf.launch("reporte-mi-negocio-$fecha.pdf") }) { Text("PDF") }
+                    TextButton(onClick = { mostrarExportar = false; guardarExcel.launch("reporte-mi-negocio-$fecha.xlsx") }) { Text("Excel") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { mostrarExportar = false }) { Text("Cancelar") } },
+        )
+    }
+
     Scaffold(
         // La franja de arriba se pinta también detrás de la barra de estado.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -82,7 +137,10 @@ fun ReportesScreen(
             item { Franja(estado.periodo, estado.resumen, viewModel::elegirPeriodo) }
             item { Desglose(estado.resumen, Modifier.padding(horizontal = 16.dp)) }
             item {
-                BotonSecundario("Ver boletas de ventas", onBoletas, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BotonSecundario("Ver boletas de ventas", onBoletas, Modifier.fillMaxWidth())
+                    BotonSecundario("Exportar reporte (PDF / Excel)", { mostrarExportar = true }, Modifier.fillMaxWidth())
+                }
             }
             item { GraficoMeses(estado.meses, Modifier.padding(horizontal = 16.dp)) }
             item { MasVendidos(estado, Modifier.padding(horizontal = 16.dp)) }

@@ -3,6 +3,7 @@ package cl.miproyecto.minegocio.data.local.dao
 import androidx.room.Dao
 import androidx.room.Query
 import cl.miproyecto.minegocio.data.local.relacion.FilaMasVendido
+import cl.miproyecto.minegocio.data.local.relacion.FilaVentaExport
 import cl.miproyecto.minegocio.data.local.relacion.MontoPorCategoria
 import cl.miproyecto.minegocio.data.local.relacion.MontoPorMes
 import cl.miproyecto.minegocio.data.local.relacion.TotalesVentas
@@ -19,6 +20,22 @@ private const val COSTO_UNIDAD =
 
 @Dao
 interface ReporteDao {
+
+    // Todo lo vendido en el rango, línea por línea (un producto de 2 lotes se junta en una línea).
+    @Query(
+        """
+        SELECT v.id_venta AS idVenta, v.fecha AS fecha, p.nombre AS producto,
+               SUM(d.cantidad) AS cantidad, d.precio_unitario AS precio
+        FROM detalle_venta d
+        JOIN venta v ON v.id_venta = d.id_venta
+        JOIN lote l ON l.id_lote = d.id_lote
+        JOIN producto p ON p.id_producto = l.id_producto
+        WHERE v.fecha >= :desde AND v.fecha < :hasta
+        GROUP BY v.id_venta, p.id_producto, d.precio_unitario
+        ORDER BY v.fecha, v.id_venta, p.nombre
+        """
+    )
+    suspend fun lineasVendidas(desde: Long, hasta: Long): List<FilaVentaExport>
 
     // Total vendido y número de boletas.
     @Query(
