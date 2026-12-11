@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.MiNegocio" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Fondo de la ventana: el degradado de la marca (cian, rosado, amarillo) mientras carga la app. -->
+    <style name="Theme.MiNegocio" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/ventana_inicio</item>
+    </style>
 </resources>

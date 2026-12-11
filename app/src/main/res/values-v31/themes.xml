@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Android 12+: la pantalla de inicio del sistema solo admite un color liso, no un degradado.
+         Se usa el rosado del medio del degradado; al terminar se ve el degradado completo. -->
+    <style name="Theme.MiNegocio" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/ventana_inicio</item>
+        <item name="android:windowSplashScreenBackground">#FC1E8F</item>
+    </style>
+</resources>
