@@ -37,6 +37,8 @@ import cl.miproyecto.minegocio.presentation.merma.MermaScreen
 import cl.miproyecto.minegocio.presentation.productos.AgregarProductoScreen
 import cl.miproyecto.minegocio.presentation.productos.DetalleProductoScreen
 import cl.miproyecto.minegocio.presentation.productos.ListaProductosScreen
+import cl.miproyecto.minegocio.presentation.ventas.BoletasScreen
+import cl.miproyecto.minegocio.presentation.ventas.DetalleBoletaScreen
 import cl.miproyecto.minegocio.presentation.ventas.VentaScreen
 
 // NAVEGACIÓN
@@ -142,7 +144,13 @@ fun MainNavigation() {
                     )
                 }
                 entry<Reportes> {
-                    ReportesScreen(onPestana = irAPestana)
+                    ReportesScreen(onPestana = irAPestana, onBoletas = { backStack.add(Boletas) })
+                }
+                entry<Boletas> {
+                    BoletasScreen(onVolver = volver, onBoleta = { backStack.add(DetalleBoleta(it)) })
+                }
+                entry<DetalleBoleta> { clave ->
+                    DetalleBoletaScreen(idVenta = clave.idVenta, onVolver = volver)
                 }
                 entry<Gastos> {
                     GastosScreen(onPestana = irAPestana)
