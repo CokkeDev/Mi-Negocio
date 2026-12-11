@@ -33,6 +33,7 @@ object PdfReporte {
         var numero = 0
         lateinit var pagina: PdfDocument.Page
         var y = 0f
+        var numerica = BooleanArray(0)
 
         fun abrir() {
             numero++
@@ -74,7 +75,8 @@ object PdfReporte {
                 if (f.tipo == TipoFila.TOTAL) c.drawLine(MARGEN, y, MARGEN + util, y, linea)
                 val p = if (f.tipo == TipoFila.NORMAL) normal else negrita
                 f.celdas.forEachIndexed { i, celda ->
-                    val derecha = celda !is String
+                    // El encabezado se alinea igual que los valores de su columna.
+                    val derecha = celda !is String || (f.tipo == TipoFila.ENCABEZADO && numerica[i])
                     val texto = ajustar(textoDe(celda), p, x[i + 1] - x[i] - 8f)
                     val px = if (derecha) MARGEN + x[i + 1] - 4f - p.measureText(texto) else MARGEN + x[i] + 4f
                     c.drawText(texto, px, y + 12f, p)
@@ -83,6 +85,8 @@ object PdfReporte {
             }
 
             val encabezado = hoja.filas.firstOrNull { it.tipo == TipoFila.ENCABEZADO }
+            val ejemplo = hoja.filas.firstOrNull { it.tipo == TipoFila.NORMAL }
+            numerica = BooleanArray(hoja.anchos.size) { i -> ejemplo?.celdas?.getOrNull(i).let { it != null && it !is String } }
             asegurar(22f + 2 * ALTO_FILA)
             titulo(false)
             var n = 0
