@@ -1,6 +1,15 @@
 package cl.miproyecto.minegocio.presentation.dashboard
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
+import cl.miproyecto.minegocio.core.ui.Mensajero
+import cl.miproyecto.minegocio.core.utils.formatoFecha
+import cl.miproyecto.minegocio.data.exportacion.ConstructorReporte
+import cl.miproyecto.minegocio.data.exportacion.PdfReporte
+import cl.miproyecto.minegocio.data.exportacion.XlsxReporte
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -24,6 +33,16 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
 enum class Periodo { SEMANA, MES, ANIO }
+
+// Qué rango se exporta y en qué formato.
+enum class RangoExport(val etiqueta: String) {
+    SEMANA("Esta semana"), MES("Este mes"), ANIO("Este año"), TODO("Todo el historial")
+}
+
+enum class FormatoExport(val mime: String, val extension: String) {
+    PDF("application/pdf", "pdf"),
+    EXCEL("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+}
 
 data class ReportesUiState(
     val periodo: Periodo = Periodo.MES,
@@ -59,6 +78,39 @@ class ReportesViewModel(
 
     fun elegirPeriodo(nuevo: Periodo) {
         periodo.value = nuevo
+    }
+
+    // Arma el reporte y lo escribe en el archivo que eligió el usuario.
+    fun exportar(uri: Uri, formato: FormatoExport, rango: RangoExport) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val app = MiNegocioApplication.instancia
+                    val ahora = System.currentTimeMillis()
+                    val desde = when (rango) {
+                        RangoExport.SEMANA -> inicioDeSemana(ahora)
+                        RangoExport.MES -> inicioDeMes(ahora)
+                        RangoExport.ANIO -> inicioDeAnio(ahora)
+                        RangoExport.TODO -> 0L
+                    }
+                    val hasta = inicioDelDiaSiguiente(ahora)
+                    val hojas = ConstructorReporte(app.database).construir(desde, hasta)
+                    val negocio = app.configuracionRepository.configuracion.value.nombreNegocio
+                    val periodoTexto = if (rango == RangoExport.TODO) "Todo el historial"
+                    else "${formatoFecha(desde)} al ${formatoFecha(ahora)}"
+                    val salida = app.contentResolver.openOutputStream(uri, "wt") ?: error("sin salida")
+                    salida.use {
+                        when (formato) {
+                            FormatoExport.PDF -> PdfReporte.escribir(negocio, "Reporte de ventas · $periodoTexto", hojas, it)
+                            FormatoExport.EXCEL -> XlsxReporte.escribir(hojas, it)
+                        }
+                    }
+                }
+                Mensajero.mostrar("Reporte guardado")
+            } catch (e: Exception) {
+                Mensajero.mostrar("No se pudo guardar el reporte")
+            }
+        }
     }
 
     companion object {

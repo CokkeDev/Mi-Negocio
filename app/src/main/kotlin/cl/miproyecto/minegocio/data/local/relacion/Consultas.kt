@@ -24,6 +24,15 @@ data class TotalesVentas(
     @ColumnInfo(name = "boletas") val boletas: Int,
 )
 
+// Una línea vendida con su boleta y fecha (para exportar reportes).
+data class FilaVentaExport(
+    @ColumnInfo(name = "idVenta") val idVenta: Long,
+    @ColumnInfo(name = "fecha") val fecha: Long,
+    @ColumnInfo(name = "producto") val producto: String,
+    @ColumnInfo(name = "cantidad") val cantidad: Int,
+    @ColumnInfo(name = "precio") val precio: Int,
+)
+
 // Una fila del ranking de más vendidos.
 data class FilaMasVendido(
     @ColumnInfo(name = "nombre") val nombre: String,
