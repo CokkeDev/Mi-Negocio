@@ -43,3 +43,10 @@ interface ReporteRepository {
     // Unidades vendidas de un producto desde una fecha.
     fun unidadesVendidas(idProducto: Long, desde: Long): Flow<Int>
 }
+
+// Historial: las boletas ya registradas y lo que se vendió en cada una.
+interface HistorialRepository {
+    fun boletas(): Flow<List<cl.miproyecto.minegocio.domain.model.BoletaVenta>>
+    fun boleta(idVenta: Long): Flow<cl.miproyecto.minegocio.domain.model.BoletaVenta?>
+    fun lineas(idVenta: Long): Flow<List<cl.miproyecto.minegocio.domain.model.LineaBoleta>>
+}

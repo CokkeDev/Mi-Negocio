@@ -29,3 +29,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object Configuracion : NavKey
 
 @Serializable data object ProductosEliminados : NavKey
+
+@Serializable data object Boletas : NavKey
+
+@Serializable data class DetalleBoleta(val idVenta: Long) : NavKey

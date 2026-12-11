@@ -167,3 +167,16 @@ class ReporteRepositoryImpl(
     override fun unidadesVendidas(idProducto: Long, desde: Long): Flow<Int> =
         dao.unidadesVendidas(idProducto, desde)
 }
+
+// ── HISTORIAL DE BOLETAS ──
+class HistorialRepositoryImpl(
+    private val dao: cl.miproyecto.minegocio.data.local.dao.VentaDao,
+) : cl.miproyecto.minegocio.domain.repository.HistorialRepository {
+
+    private fun VentaEntity.aBoleta() =
+        cl.miproyecto.minegocio.domain.model.BoletaVenta(idVenta, fecha, total)
+
+    override fun boletas() = dao.obtenerVentas().map { l -> l.map { it.aBoleta() } }
+    override fun boleta(idVenta: Long) = dao.obtenerVenta(idVenta).map { it?.aBoleta() }
+    override fun lineas(idVenta: Long) = dao.obtenerLineas(idVenta)
+}

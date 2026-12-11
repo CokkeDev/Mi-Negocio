@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.miproyecto.minegocio.core.ui.BarraInferior
 import cl.miproyecto.minegocio.core.ui.Boleta
+import cl.miproyecto.minegocio.core.ui.BotonSecundario
 import cl.miproyecto.minegocio.core.ui.LineaPunteada
 import cl.miproyecto.minegocio.core.ui.Pestana
 import cl.miproyecto.minegocio.core.ui.spConTope
@@ -61,6 +62,7 @@ import kotlin.math.roundToInt
 @Composable
 fun ReportesScreen(
     onPestana: (Pestana) -> Unit,
+    onBoletas: () -> Unit = {},
     viewModel: ReportesViewModel = viewModel(factory = ReportesViewModel.Factory),
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -79,6 +81,9 @@ fun ReportesScreen(
         ) {
             item { Franja(estado.periodo, estado.resumen, viewModel::elegirPeriodo) }
             item { Desglose(estado.resumen, Modifier.padding(horizontal = 16.dp)) }
+            item {
+                BotonSecundario("Ver boletas de ventas", onBoletas, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
+            }
             item { GraficoMeses(estado.meses, Modifier.padding(horizontal = 16.dp)) }
             item { MasVendidos(estado, Modifier.padding(horizontal = 16.dp)) }
         }

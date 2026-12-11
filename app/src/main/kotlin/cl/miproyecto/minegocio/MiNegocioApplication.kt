@@ -13,6 +13,7 @@ import cl.miproyecto.minegocio.data.repository.LoteRepositoryImpl
 import cl.miproyecto.minegocio.data.repository.MermaRepositoryImpl
 import cl.miproyecto.minegocio.data.repository.ProductoRepositoryImpl
 import cl.miproyecto.minegocio.data.repository.ReporteRepositoryImpl
+import cl.miproyecto.minegocio.data.repository.HistorialRepositoryImpl
 import cl.miproyecto.minegocio.data.repository.VentaRepositoryImpl
 import cl.miproyecto.minegocio.data.respaldo.RespaldoRepositoryImpl
 import cl.miproyecto.minegocio.domain.repository.ConfiguracionRepository
@@ -66,6 +67,10 @@ class MiNegocioApplication : Application() {
 
     val ventaRepository: VentaRepository by lazy {
         VentaRepositoryImpl(database)
+    }
+
+    val historialRepository: cl.miproyecto.minegocio.domain.repository.HistorialRepository by lazy {
+        HistorialRepositoryImpl(database.ventaDao())
     }
 
     val mermaRepository: MermaRepository by lazy {
