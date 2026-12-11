@@ -1,5 +1,7 @@
 package cl.miproyecto.minegocio.presentation.lotes
 
+import cl.miproyecto.minegocio.core.ui.ObjetivoGuia
+import cl.miproyecto.minegocio.core.ui.objetivoGuia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.height
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.miproyecto.minegocio.core.ui.AvatarProducto
+import cl.miproyecto.minegocio.core.ui.Boleta
 import cl.miproyecto.minegocio.core.ui.BarraSuperior
 import cl.miproyecto.minegocio.core.ui.BotonPrincipal
 import cl.miproyecto.minegocio.core.ui.Campo
@@ -99,7 +101,7 @@ fun AgregarLoteScreen(
                     "Guardar lote",
                     onClick = { viewModel.guardarLote(precio, unidades, vencimiento, noVence) },
                     habilitado = uiState !is AgregarLoteUiState.Guardando && producto != null,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).objetivoGuia(ObjetivoGuia.GUARDAR_LOTE),
                 )
             }
         },
@@ -117,8 +119,8 @@ fun AgregarLoteScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                        .background(MaterialTheme.extra.boleta, MaterialTheme.shapes.small)
+                        .border(1.5.dp, MaterialTheme.extra.bordeTinta, MaterialTheme.shapes.small)
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -138,6 +140,7 @@ fun AgregarLoteScreen(
             // ── Costo total del lote ──
             // Se pide lo que se pagó por TODO el lote; el costo por unidad lo calcula la app.
             Campo(
+                modifier = Modifier.objetivoGuia(ObjetivoGuia.COSTO_LOTE),
                 etiqueta = "Costo total del lote *",
                 valor = precio,
                 onCambio = { precio = soloDigitos(it); viewModel.limpiarError() },
@@ -150,12 +153,12 @@ fun AgregarLoteScreen(
             // ── Unidades ──
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Unidades compradas *", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Contador(valor = unidades, onCambio = { unidades = it; viewModel.limpiarError() })
+                Contador(valor = unidades, onCambio = { unidades = it; viewModel.limpiarError() }, modifier = Modifier.objetivoGuia(ObjetivoGuia.UNIDADES_LOTE))
                 if (error?.campo == CampoLote.UNIDADES) Text(error.mensaje, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
             }
 
             // ── Vencimiento ──
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.objetivoGuia(ObjetivoGuia.VENCIMIENTO_LOTE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val errorFecha = error?.campo == CampoLote.VENCIMIENTO
                 val colores = MaterialTheme.colorScheme
                 Text(
@@ -169,8 +172,8 @@ fun AgregarLoteScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, if (errorFecha) colores.error else colores.outline, RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.small)
+                        .border(1.dp, if (errorFecha) colores.error else colores.outline, MaterialTheme.shapes.small)
                         .background(if (noVence) colores.surfaceContainer else colores.surfaceContainerLowest)
                         .clickable(enabled = !noVence) { mostrarCalendario = true }
                         .padding(horizontal = 14.dp),
@@ -200,15 +203,8 @@ fun AgregarLoteScreen(
                 }
             }
 
-            // ── Resumen ──
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            // ── Resumen (como una boleta) ──
+            Boleta {
                 FilaDato("Fecha de ingreso", "Hoy, ${formatoDiaMes(System.currentTimeMillis())}")
                 FilaDato("Inversión del lote", formatoPesos(costoTotal))
                 // Lo que se guarda como precio de compra de cada unidad.

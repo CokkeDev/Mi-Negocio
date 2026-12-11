@@ -13,6 +13,7 @@ import cl.miproyecto.minegocio.core.utils.normalizarNombre
 import cl.miproyecto.minegocio.domain.model.Configuracion
 import cl.miproyecto.minegocio.domain.model.ProductoResumen
 import cl.miproyecto.minegocio.domain.model.ResumenPeriodo
+import cl.miproyecto.minegocio.domain.model.Tema
 import cl.miproyecto.minegocio.domain.repository.ConfiguracionRepository
 import cl.miproyecto.minegocio.domain.repository.ProductoRepository
 import cl.miproyecto.minegocio.domain.repository.ReporteRepository
@@ -45,7 +46,7 @@ data class InicioUiState(
 class ListaProductosViewModel(
     productoRepository: ProductoRepository,
     reporteRepository: ReporteRepository,
-    configuracionRepository: ConfiguracionRepository,
+    private val configuracionRepository: ConfiguracionRepository,
 ) : ViewModel() {
 
     // Lo que el usuario escribe en el buscador y el filtro elegido.
@@ -102,6 +103,11 @@ class ListaProductosViewModel(
 
     fun elegirFiltro(nuevo: FiltroProductos) {
         filtro.value = nuevo
+    }
+
+    // Botón sol/luna de Inicio. Queda guardado igual que si se eligiera en Configuración.
+    fun elegirModoNoche(noche: Boolean) {
+        configuracionRepository.actualizar { it.copy(tema = if (noche) Tema.OSCURO else Tema.CLARO) }
     }
 
     companion object {

@@ -29,6 +29,10 @@ class ProductoRepositoryImpl(
     override suspend fun eliminar(idProducto: Long): Int =
         dao.desactivar(idProducto)
 
+    override suspend fun ultimoId(): Long = dao.ultimoId()
+
+    override suspend fun borrarCreadosDespuesDe(idProducto: Long) = dao.borrarCreadosDespuesDe(idProducto)
+
     // Primer map: cada lista nueva del Flow. Segundo map: cada producto de la lista.
     override fun obtenerActivos(): Flow<List<Producto>> =
         dao.obtenerActivos().map { lista -> lista.map { it.toDomain() } }

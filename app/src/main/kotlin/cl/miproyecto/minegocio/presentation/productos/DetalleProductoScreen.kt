@@ -1,5 +1,7 @@
 package cl.miproyecto.minegocio.presentation.productos
 
+import cl.miproyecto.minegocio.core.ui.ObjetivoGuia
+import cl.miproyecto.minegocio.core.ui.objetivoGuia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -52,6 +52,7 @@ import cl.miproyecto.minegocio.core.utils.formatoFecha
 import cl.miproyecto.minegocio.core.utils.formatoPesos
 import cl.miproyecto.minegocio.domain.model.Configuracion
 import cl.miproyecto.minegocio.domain.model.Lote
+import cl.miproyecto.minegocio.ui.theme.FuenteCifras
 import cl.miproyecto.minegocio.ui.theme.extra
 
 // DETALLE DE PRODUCTO: datos, números del mes y sus lotes en orden FEFO.
@@ -69,7 +70,7 @@ fun DetalleProductoScreen(
 
     Scaffold(
         topBar = {
-            BarraSuperior(titulo = "", onVolver = onVolver) {
+            BarraSuperior(titulo = "", onVolver = onVolver, objetivoVolver = ObjetivoGuia.VOLVER_DETALLE) {
                 if (resumen != null) {
                     IconButton(onClick = { confirmarEliminar = true }) {
                         Icon(Iconos.Eliminar, contentDescription = "Eliminar producto", tint = MaterialTheme.colorScheme.error)
@@ -84,13 +85,13 @@ fun DetalleProductoScreen(
                         "Merma",
                         onClick = onMerma,
                         icono = Iconos.Alerta,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).objetivoGuia(ObjetivoGuia.MERMA),
                     )
                     BotonPrincipal(
                         "Ingresar lote",
                         onClick = onIngresarLote,
                         icono = Iconos.Agregar,
-                        modifier = Modifier.weight(1.4f),
+                        modifier = Modifier.weight(1.4f).objetivoGuia(ObjetivoGuia.INGRESAR_LOTE),
                     )
                 }
             }
@@ -117,7 +118,7 @@ fun DetalleProductoScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     AvatarProducto(producto.nombre, producto.urlImagen, tamano = 88.dp, apagado = resumen.stock == 0)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(producto.nombre, fontSize = 24.sp, fontWeight = FontWeight.Medium, lineHeight = 28.sp)
+                        Text(producto.nombre, style = MaterialTheme.typography.headlineMedium)
                         Text(
                             producto.sku?.let { "SKU $it" } ?: "Sin código de barras",
                             fontSize = 13.sp,
@@ -126,6 +127,7 @@ fun DetalleProductoScreen(
                         Text(
                             formatoPesos(producto.precioVenta),
                             fontSize = 20.sp,
+                            fontFamily = FuenteCifras,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -148,7 +150,7 @@ fun DetalleProductoScreen(
             // ── Lotes ──
             item {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Lotes con unidades", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text("Lotes con unidades", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     if (estado.lotes.size > 1) {
                         Text(
                             "Se vende primero el que vence antes",
@@ -208,26 +210,30 @@ fun DetalleProductoScreen(
 private fun Dato(titulo: String, valor: String, modifier: Modifier, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .background(MaterialTheme.extra.boleta, MaterialTheme.shapes.small)
+            .border(1.5.dp, MaterialTheme.extra.bordeTinta, MaterialTheme.shapes.small)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(titulo, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(valor, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+        Text(valor, fontSize = 20.sp, fontFamily = FuenteCifras, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
     }
 }
 
 @Composable
 private fun TarjetaLote(lote: Lote, nombre: String, esProximo: Boolean, config: Configuracion) {
     val colores = MaterialTheme.colorScheme
-    val forma = RoundedCornerShape(16.dp)
+    val forma = MaterialTheme.shapes.small
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(forma)
-            .background(colores.surfaceContainerLowest)
-            .then(if (esProximo) Modifier.border(2.dp, colores.primary, forma) else Modifier)
+            .background(MaterialTheme.extra.boleta, forma)
+            // El próximo en venderse lleva borde tomate más grueso; los demás, borde de tinta.
+            .border(
+                if (esProximo) 2.5.dp else 1.5.dp,
+                if (esProximo) colores.primary else MaterialTheme.extra.bordeTinta,
+                forma,
+            )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -239,9 +245,10 @@ private fun TarjetaLote(lote: Lote, nombre: String, esProximo: Boolean, config: 
         LinearProgressIndicator(
             progress = { lote.unidadesDisponibles.toFloat() / lote.unidadesIniciales.coerceAtLeast(1) },
             modifier = Modifier.fillMaxWidth(),
-            color = if (esProximo) colores.primary else colores.secondary,
+            color = if (esProximo) colores.primary else MaterialTheme.extra.barraGrafico,
             trackColor = colores.surfaceVariant,
-            strokeCap = StrokeCap.Round,
+            // Barra recta, como las del gráfico de Reportes.
+            strokeCap = StrokeCap.Butt,
             gapSize = 0.dp,
             drawStopIndicator = {},
         )

@@ -3,6 +3,17 @@ package cl.miproyecto.minegocio.core.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import cl.miproyecto.minegocio.ui.theme.extra
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +33,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,7 +64,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
@@ -69,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cl.miproyecto.minegocio.core.utils.iniciales
 import cl.miproyecto.minegocio.core.utils.separarMiles
+import cl.miproyecto.minegocio.ui.theme.EstiloCifras
+import cl.miproyecto.minegocio.ui.theme.FuenteCifras
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -85,6 +96,8 @@ fun BarraSuperior(
     onVolver: (() -> Unit)?,
     subtitulo: String? = null,
     iconoVolver: ImageVector = Iconos.Volver,
+    // Para que la guía pueda señalar la flecha de volver.
+    objetivoVolver: ObjetivoGuia? = null,
     acciones: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
@@ -102,7 +115,7 @@ fun BarraSuperior(
         },
         navigationIcon = {
             if (onVolver != null) {
-                IconButton(onClick = onVolver) { Icon(iconoVolver, contentDescription = "Volver") }
+                IconButton(onClick = onVolver, modifier = if (objetivoVolver != null) Modifier.objetivoGuia(objetivoVolver) else Modifier) { Icon(iconoVolver, contentDescription = "Volver") }
             }
         },
         actions = acciones,
@@ -122,31 +135,67 @@ fun spConTope(base: Float, tope: Float = 1.3f): TextUnit {
 }
 
 // ── Las 4 pestañas de abajo: Inicio, Vender, Reportes, Gastos ──
-enum class Pestana(val etiqueta: String, val icono: ImageVector) {
-    INICIO("Inicio", Iconos.Inicio),
-    VENDER("Vender", Iconos.Vender),
-    REPORTES("Reportes", Iconos.Reportes),
-    GASTOS("Gastos", Iconos.Gastos),
+enum class Pestana(val etiqueta: String, val icono: ImageVector, val objetivo: ObjetivoGuia) {
+    INICIO("Inicio", Iconos.Inicio, ObjetivoGuia.TAB_INICIO),
+    VENDER("Vender", Iconos.Vender, ObjetivoGuia.TAB_VENDER),
+    REPORTES("Reportes", Iconos.Reportes, ObjetivoGuia.TAB_REPORTES),
+    GASTOS("Gastos", Iconos.Gastos, ObjetivoGuia.TAB_GASTOS),
 }
 
+// Sin la "píldora" de Material: una raya de tinta arriba separa la barra,
+// y la pestaña activa se marca con un bloque mostaza casi cuadrado y letra gruesa.
 @Composable
 fun BarraInferior(seleccionada: Pestana, onSeleccionar: (Pestana) -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        Pestana.entries.forEach { pestana ->
-            NavigationBarItem(
-                selected = pestana == seleccionada,
-                onClick = { if (pestana != seleccionada) onSeleccionar(pestana) },
-                icon = { Icon(pestana.icono, contentDescription = null) },
-                label = { Text(pestana.etiqueta, fontSize = spConTope(12f), maxLines = 1, softWrap = false) },
-                colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                ),
-            )
+    val colores = MaterialTheme.colorScheme
+    val extra = MaterialTheme.extra
+    Column {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.5.dp)
+                .background(extra.bordeTinta),
+        )
+        NavigationBar(containerColor = extra.boleta, tonalElevation = 0.dp) {
+            Pestana.entries.forEach { pestana ->
+                val activa = pestana == seleccionada
+                NavigationBarItem(
+                    selected = activa,
+                    onClick = { if (!activa) onSeleccionar(pestana) },
+                    modifier = Modifier.objetivoGuia(pestana.objetivo),
+                    icon = {
+                        Box(
+                            Modifier
+                                .background(
+                                    if (activa) colores.secondaryContainer else Color.Transparent,
+                                    MaterialTheme.shapes.extraSmall,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 2.dp),
+                        ) { Icon(pestana.icono, contentDescription = null) }
+                    },
+                    label = {
+                        Text(
+                            pestana.etiqueta,
+                            fontSize = spConTope(12f),
+                            fontWeight = if (activa) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = Color.Transparent,
+                        selectedIconColor = colores.onSecondaryContainer,
+                        selectedTextColor = colores.onSurface,
+                        unselectedIconColor = colores.outline,
+                        unselectedTextColor = colores.outline,
+                    ),
+                )
+            }
         }
     }
 }
 
-// ── Botones con forma de "píldora" (52 dp de alto, como en el diseño) ──
+// ── Botones rectangulares de esquinas casi rectas (52 dp de alto) ──
+// Antes eran "píldoras" (26 dp de radio), la forma que traen casi todas las apps.
 @Composable
 fun BotonPrincipal(
     texto: String,
@@ -159,7 +208,9 @@ fun BotonPrincipal(
         onClick = onClick,
         enabled = habilitado,
         modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(26.dp),
+        shape = MaterialTheme.shapes.medium,
+        // Borde de tinta: el botón tomate se ve como un letrero recortado.
+        border = if (habilitado) BorderStroke(1.5.dp, MaterialTheme.extra.bordeTinta) else null,
         // Menos margen interno (antes 24 dp) para que "Rechazar" quepa con texto grande.
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
@@ -182,14 +233,15 @@ fun BotonSecundario(
     texto: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
+    // Tinta (no tomate): el color fuerte queda solo para la acción principal.
+    color: Color = MaterialTheme.colorScheme.onSurface,
     icono: ImageVector? = null,
 ) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(26.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.5.dp, color),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {
@@ -241,7 +293,7 @@ fun AvatarProducto(
     tamano: Dp = 52.dp,
     apagado: Boolean = false,
 ) {
-    val forma = RoundedCornerShape(tamano * 0.23f)
+    val forma = RoundedCornerShape(tamano * 0.1f)
     val imagen = imagenLocal(urlImagen)
     Box(
         modifier = modifier
@@ -249,7 +301,7 @@ fun AvatarProducto(
             .clip(forma)
             .background(
                 if (apagado) MaterialTheme.colorScheme.surfaceContainerHighest
-                else MaterialTheme.colorScheme.surfaceVariant,
+                else colorDeProducto(nombre),
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -266,9 +318,73 @@ fun AvatarProducto(
                 iniciales(nombre),
                 fontWeight = FontWeight.Bold,
                 fontSize = (tamano.value * 0.3f).sp,
-                color = if (apagado) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                color = if (apagado) MaterialTheme.colorScheme.outline else MaterialTheme.extra.onAvatar,
             )
         }
+    }
+}
+
+// Color del cuadro de un producto. Sale del nombre: el mismo producto tiene siempre el mismo
+// color, sin guardar nada en la base de datos. (No hay categorías de productos.)
+@Composable
+fun colorDeProducto(nombre: String): Color {
+    val colores = MaterialTheme.extra.avatares
+    return colores[Math.floorMod(nombre.trim().lowercase().hashCode(), colores.size)]
+}
+
+// ── Boleta: hoja clara con borde de tinta y el borde de abajo cortado en zigzag ──
+// Se usa para el resumen del día (Inicio) y el desglose de la ganancia (Reportes).
+@Composable
+fun Boleta(modifier: Modifier = Modifier, contenido: @Composable ColumnScope.() -> Unit) {
+    val forma = FormaBoleta
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.extra.boleta, forma)
+            .border(1.5.dp, MaterialTheme.extra.bordeTinta, forma)
+            // Abajo más margen: ahí van los dientes del zigzag.
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        content = contenido,
+    )
+}
+
+// Rectángulo con el borde de abajo en zigzag (dientes de 8 dp de alto), como papel cortado.
+val FormaBoleta: Shape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val alto = with(density) { 8.dp.toPx() }
+        val dientes = (size.width / (alto * 1.25f)).toInt().coerceAtLeast(1)
+        val paso = size.width / dientes
+        val path = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, size.height - alto)
+            for (i in dientes - 1 downTo 0) {
+                lineTo(i * paso + paso / 2, size.height)
+                lineTo(i * paso, size.height - alto)
+            }
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
+
+// ── Línea punteada, como la que separa el total en una boleta ──
+@Composable
+fun LineaPunteada(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.outline) {
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .height(1.dp),
+    ) {
+        drawLine(
+            color = color,
+            start = Offset(0f, size.height / 2),
+            end = Offset(size.width, size.height / 2),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
+        )
     }
 }
 
@@ -299,7 +415,7 @@ fun Etiqueta(texto: String, fondo: Color, color: Color, modifier: Modifier = Mod
     Text(
         texto,
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(fondo)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         color = color,
@@ -344,7 +460,7 @@ fun Campo(
             keyboardOptions = KeyboardOptions(keyboardType = teclado),
             visualTransformation = transformacion,
             trailingIcon = final,
-            shape = RoundedCornerShape(8.dp),
+            shape = MaterialTheme.shapes.small,
         )
         val textoAbajo = error ?: ayuda
         if (textoAbajo != null) {
@@ -399,8 +515,8 @@ fun Contador(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.medium)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -408,6 +524,7 @@ fun Contador(
             onClick = { onCambio((valor - 1).coerceAtLeast(minimo)) },
             enabled = valor > minimo,
             modifier = Modifier.size(44.dp),
+            shape = MaterialTheme.shapes.small,
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.primary,
@@ -423,9 +540,8 @@ fun Contador(
             modifier = Modifier.weight(1f),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = TextStyle(
+            textStyle = EstiloCifras.copy(
                 fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurface,
             ),
@@ -435,26 +551,40 @@ fun Contador(
             onClick = { onCambio((valor + 1).coerceAtMost(maximo)) },
             enabled = valor < maximo,
             modifier = Modifier.size(44.dp),
+            shape = MaterialTheme.shapes.small,
         ) { Icon(Iconos.Agregar, contentDescription = etiquetaMas) }
     }
 }
 
 // ── Fila "etiqueta ........ valor" (resúmenes) ──
+// El valor va en letra de boleta (monoespaciada) para que los montos queden alineados.
 @Composable
 fun FilaDato(
     etiqueta: String,
     valor: String,
     colorValor: Color = MaterialTheme.colorScheme.onSurface,
     destacado: Boolean = false,
+    // Tamaño del valor (el resumen del día lo usa más grande).
+    tamanoValor: TextUnit = 14.sp,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom,
+    ) {
         Text(
             etiqueta,
             fontSize = 14.sp,
             fontWeight = if (destacado) FontWeight.Medium else FontWeight.Normal,
             color = if (destacado) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(valor, fontSize = 14.sp, fontWeight = if (destacado) FontWeight.Medium else FontWeight.Normal, color = colorValor)
+        Text(
+            valor,
+            fontSize = tamanoValor,
+            fontFamily = FuenteCifras,
+            fontWeight = if (destacado) FontWeight.Bold else FontWeight.Normal,
+            color = colorValor,
+        )
     }
 }
 
@@ -472,11 +602,11 @@ fun EstadoVacio(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Cuadro con borde de tinta, como una etiqueta de precio (antes: círculo de color).
         Box(
             Modifier
                 .size(72.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer),
+                .border(1.5.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icono, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))

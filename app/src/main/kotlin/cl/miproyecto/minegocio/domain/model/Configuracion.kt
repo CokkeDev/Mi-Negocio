@@ -12,6 +12,11 @@ data class Configuracion(
     val tema: Tema = Tema.SISTEMA,
     // Cuándo se hizo el último respaldo (null = nunca).
     val ultimoRespaldo: Long? = null,
+    // false = la próxima vez que se abra la app se muestra el tutorial.
+    val tutorialVisto: Boolean = false,
+    // Id del último producto que existía al empezar la guía; lo creado después es de práctica
+    // y se borra al terminarla. -1 = no hay guía en curso.
+    val inicioGuia: Long = -1,
 )
 
 enum class Tema { SISTEMA, CLARO, OSCURO }

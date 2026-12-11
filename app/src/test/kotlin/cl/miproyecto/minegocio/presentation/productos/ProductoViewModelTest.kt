@@ -35,6 +35,8 @@ class ProductoViewModelTest {
         }
         override suspend fun reactivar(idProducto: Long): Int = 1
         override suspend fun eliminar(idProducto: Long): Int = 1
+        override suspend fun ultimoId(): Long = 0
+        override suspend fun borrarCreadosDespuesDe(idProducto: Long) = Unit
         override fun obtenerActivos(): Flow<List<Producto>> = flowOf(emptyList())
         override fun obtenerEliminados(): Flow<List<Producto>> = flowOf(emptyList())
         override fun obtenerConStock(): Flow<List<ProductoResumen>> = flowOf(emptyList())

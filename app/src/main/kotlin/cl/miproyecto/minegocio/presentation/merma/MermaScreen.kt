@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -36,6 +35,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.miproyecto.minegocio.core.ui.BarraSuperior
+import cl.miproyecto.minegocio.ui.theme.FuenteCifras
+import cl.miproyecto.minegocio.ui.theme.extra
 import cl.miproyecto.minegocio.core.ui.BotonPrincipal
 import cl.miproyecto.minegocio.core.ui.BotonSecundario
 import cl.miproyecto.minegocio.core.ui.Campo
@@ -119,15 +120,15 @@ fun MermaScreen(
                 val etiquetas = etiquetasDeLotes(lotes)
                 lotes.forEach { lote ->
                     val elegido = lote.idLote == loteElegido?.idLote
-                    val forma = RoundedCornerShape(14.dp)
+                    val forma = MaterialTheme.shapes.small
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(forma)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                            .background(MaterialTheme.extra.boleta)
                             .border(
-                                if (elegido) 2.dp else 1.dp,
-                                if (elegido) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                if (elegido) 2.5.dp else 1.5.dp,
+                                if (elegido) MaterialTheme.colorScheme.primary else MaterialTheme.extra.bordeTinta,
                                 forma,
                             )
                             // selectable = como un botón de radio: se elige uno de varios.
@@ -204,7 +205,7 @@ fun MermaScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.errorContainer)
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -213,6 +214,7 @@ fun MermaScreen(
                 Text(
                     formatoPesos(-(loteElegido?.precioCompra ?: 0) * cantidad),
                     color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontFamily = FuenteCifras,
                     fontWeight = FontWeight.Bold,
                 )
             }

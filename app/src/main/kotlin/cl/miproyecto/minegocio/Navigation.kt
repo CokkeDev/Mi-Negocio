@@ -10,6 +10,8 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,7 +22,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import cl.miproyecto.minegocio.core.ui.CapaGuia
 import cl.miproyecto.minegocio.core.ui.Mensajero
+import cl.miproyecto.minegocio.core.ui.guia
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cl.miproyecto.minegocio.core.ui.Pestana
 import cl.miproyecto.minegocio.presentation.configuracion.ConfiguracionScreen
 import cl.miproyecto.minegocio.presentation.configuracion.ProductosEliminadosScreen
@@ -45,6 +51,38 @@ fun MainNavigation() {
 
     // Los mensajes de abajo (Snackbar) de toda la app se muestran aquí.
     val snackbar = remember { SnackbarHostState() }
+
+    // GUÍA: se muestra la primera vez, o cuando se pide de nuevo desde Configuración.
+    // Al terminarla o saltarla queda guardada como vista.
+    val repositorio = MiNegocioApplication.instancia.configuracionRepository
+    val configuracion by repositorio.configuracion.collectAsStateWithLifecycle()
+    // Lo que se crea durante la guía (producto y lote de práctica) se borra al terminarla o
+    // saltarla, para que no se mezcle con los datos reales de la tienda.
+    val productos = MiNegocioApplication.instancia.productoRepository
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(configuracion.tutorialVisto) {
+        guia.alTerminar = {
+            scope.launch {
+                val desde = repositorio.configuracion.value.inicioGuia
+                if (desde >= 0) {
+                    try {
+                        productos.borrarCreadosDespuesDe(desde)
+                    } catch (e: Exception) {
+                        Mensajero.mostrar("No se pudo borrar el producto de práctica. Puedes eliminarlo a mano.")
+                    }
+                }
+                repositorio.actualizar { it.copy(tutorialVisto = true, inicioGuia = -1) }
+            }
+        }
+        if (!configuracion.tutorialVisto && guia.actual == null) {
+            // Si la app se cerró a mitad de la guía, se mantiene la marca de la primera vez.
+            if (repositorio.configuracion.value.inicioGuia < 0) {
+                val ultimo = productos.ultimoId()
+                repositorio.actualizar { it.copy(inicioGuia = ultimo) }
+            }
+            guia.iniciar()
+        }
+    }
     LaunchedEffect(Unit) {
         Mensajero.mensajes.collect { mensaje ->
             val resultado = snackbar.showSnackbar(mensaje.texto, actionLabel = mensaje.accion, withDismissAction = mensaje.accion == null)
@@ -131,6 +169,9 @@ fun MainNavigation() {
                 // para no taparlos.
                 .padding(bottom = if (backStack.lastOrNull() in listOf(ListaProductos, Gastos)) 160.dp else 88.dp),
         )
+
+        // Encima de todo: la capa oscura de la guía.
+        CapaGuia()
     }
 }
 

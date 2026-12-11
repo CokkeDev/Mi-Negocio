@@ -33,6 +33,8 @@ class VentaViewModelTest {
         override suspend fun insertar(producto: Producto): Long = 0
         override suspend fun reactivar(idProducto: Long): Int = 0
         override suspend fun eliminar(idProducto: Long): Int = 0
+        override suspend fun ultimoId(): Long = 0
+        override suspend fun borrarCreadosDespuesDe(idProducto: Long) = Unit
         override fun obtenerActivos(): Flow<List<Producto>> = throw NotImplementedError()
         override fun obtenerEliminados(): Flow<List<Producto>> = throw NotImplementedError()
         override fun obtenerResumen(idProducto: Long): Flow<ProductoResumen?> = throw NotImplementedError()
